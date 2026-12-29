@@ -2,7 +2,16 @@ import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { isCorrect } from '@/utils/answers';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 const FIELD_LABELS: Record<GameMode, string> = {
   kanji: 'Kanji',
@@ -24,6 +33,17 @@ const ALL_FIELDS: GameMode[] = ['kanji', 'reading', 'translation'];
 // leur couleur se passe en prop (blanc = primary-container-content).
 const ICON_COLOR = '#ffffff';
 
+// Style commun aux deux faces : ce sont deux « cartes » identiques, dos à dos
+const FACE_CLASSES = 'min-h-96 rounded-3xl bg-primary-container p-8 shadow-lg';
+
+// Retournement : assez lent pour être lu, assez court pour ne pas faire attendre.
+// Easing « in-out » : démarre et s'arrête en douceur, sans rebond.
+const FLIP_DURATION = 450;
+const FLIP_EASING = Easing.inOut(Easing.cubic);
+
+// Distance (en px) entre l'œil et la carte : plus elle est petite, plus l'effet 3D est marqué
+const PERSPECTIVE = 1000;
+
 type KanjiCardProps = Kanji & {
   mode: GameMode;
   /** Appelée une fois la réponse validée, pour prévenir l'écran parent. */
@@ -40,6 +60,34 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
   // Les deux champs à trouver = tous les champs sauf celui du recto
   const hiddenFields = ALL_FIELDS.filter((field) => field !== mode);
 
+  // Si l'utilisateur a activé « Réduire les animations » sur son téléphone, on les coupe
+  const reduceMotion = useReducedMotion();
+
+  // Valeurs animées : elles vivent côté natif, sans repasser par un rendu React.
+  // rotation : 0 = recto visible, 1 = verso visible
+  const rotation = useSharedValue(0);
+  // shake : décalage horizontal (px) pour le tremblement en cas d'erreur
+  const shake = useSharedValue(0);
+
+  function flip(toBack: boolean) {
+    Keyboard.dismiss();
+    setIsFlipped(toBack);
+    rotation.value = withTiming(toBack ? 1 : 0, {
+      duration: reduceMotion ? 0 : FLIP_DURATION,
+      easing: FLIP_EASING,
+    });
+  }
+
+  function shakeCard() {
+    if (reduceMotion) return;
+    // Petit « non » de la tête : gauche, droite ×3, retour au centre
+    shake.value = withSequence(
+      withTiming(-8, { duration: 50 }),
+      withRepeat(withTiming(8, { duration: 100 }), 3, true),
+      withTiming(0, { duration: 50 }),
+    );
+  }
+
   function updateAnswer(field: GameMode, text: string) {
     // Nouvel objet (jamais de modification en place) pour que React voie le changement
     setAnswers((prev) => ({ ...prev, [field]: text }));
@@ -47,28 +95,66 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
 
   function validate() {
     const allCorrect = hiddenFields.every((field) => isCorrect(answers[field] ?? '', kanji[field]));
+    Keyboard.dismiss();
     setIsChecked(true);
+    if (!allCorrect) {
+      shakeCard();
+    }
     onAnswered?.(allCorrect);
   }
 
+  // Le recto tourne de 0° à 180°, le verso de -180° à 0°.
+  // À mi-course (90°) la carte est vue par la tranche : c'est là qu'on échange
+  // les faces en jouant sur l'opacité, ce qui marche pareil sur iOS et Android.
+  const frontStyle = useAnimatedStyle(() => ({
+    opacity: rotation.value < 0.5 ? 1 : 0,
+    transform: [{ perspective: PERSPECTIVE }, { rotateY: `${rotation.value * 180}deg` }],
+  }));
+
+  const backStyle = useAnimatedStyle(() => ({
+    opacity: rotation.value < 0.5 ? 0 : 1,
+    transform: [{ perspective: PERSPECTIVE }, { rotateY: `${rotation.value * 180 - 180}deg` }],
+  }));
+
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shake.value }],
+  }));
+
   return (
-    <View className="min-h-96 w-80 rounded-3xl bg-primary-container p-8 shadow-lg">
-      {isFlipped ? (
-        <Verso
-          question={kanji[mode]}
-          kanji={kanji}
-          fields={hiddenFields}
-          answers={answers}
-          isChecked={isChecked}
-          onChangeAnswer={updateAnswer}
-          onValidate={validate}
-          onBack={() => setIsFlipped(false)}
-        />
-      ) : (
-        <Pressable onPress={() => setIsFlipped(true)}>
-          <Recto value={kanji[mode]} mode={mode} />
-        </Pressable>
-      )}
+    <View className="w-80">
+      <Animated.View style={shakeStyle}>
+        {/* Verso dans le flux normal : c'est lui qui donne sa hauteur à la carte.
+            Les deux faces ont ainsi toujours la même taille, comme une vraie carte. */}
+        <Animated.View
+          style={backStyle}
+          pointerEvents={isFlipped ? 'auto' : 'none'}
+          aria-hidden={!isFlipped}
+        >
+          <View className={FACE_CLASSES}>
+            <Verso
+              question={kanji[mode]}
+              kanji={kanji}
+              fields={hiddenFields}
+              answers={answers}
+              isChecked={isChecked}
+              onChangeAnswer={updateAnswer}
+              onValidate={validate}
+              onBack={() => flip(false)}
+            />
+          </View>
+        </Animated.View>
+
+        {/* Recto superposé au verso, à la même taille (absoluteFill) */}
+        <Animated.View
+          style={[StyleSheet.absoluteFill, frontStyle]}
+          pointerEvents={isFlipped ? 'none' : 'auto'}
+          aria-hidden={isFlipped}
+        >
+          <Pressable className={`flex-1 ${FACE_CLASSES}`} onPress={() => flip(true)}>
+            <Recto value={kanji[mode]} mode={mode} />
+          </Pressable>
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }
@@ -82,8 +168,8 @@ type RectoProps = {
 
 function Recto({ value, mode }: RectoProps) {
   return (
-    // min-h-80 = hauteur de la carte (384 px) moins son padding (2 × 32 px)
-    <View className="min-h-80 items-center justify-between">
+    // flex-1 : le recto occupe toute la hauteur de la carte (fixée par le verso)
+    <View className="flex-1 items-center justify-between">
       <Text className="text-sm font-semibold uppercase tracking-widest text-primary-container-content/60">
         {FIELD_LABELS[mode]}
       </Text>
