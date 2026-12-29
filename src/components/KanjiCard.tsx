@@ -14,6 +14,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import KanjiDrawModal from './KanjiDrawModal';
 
 // Taille du texte au recto selon le champ affiché.
 // Les classes sont écrites en entier pour que Tailwind les détecte.
@@ -50,6 +51,7 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
   const [isFlipped, setIsFlipped] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [isChecked, setIsChecked] = useState(false);
+  const [isDrawPadOpen, setIsDrawPadOpen] = useState(false);
 
   // Les deux champs à trouver = tous les champs sauf celui du recto
   const hiddenFields = ALL_FIELDS.filter((field) => field !== mode);
@@ -87,6 +89,11 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
   function updateAnswer(field: GameMode, text: string) {
     // Nouvel objet (jamais de modification en place) pour que React voie le changement
     setAnswers((prev) => ({ ...prev, [field]: text }));
+  }
+
+  function openDrawPad() {
+    Keyboard.dismiss();
+    setIsDrawPadOpen(true);
   }
 
   function validate() {
@@ -140,6 +147,7 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
               isChecked={isChecked}
               onChangeAnswer={updateAnswer}
               onValidate={validate}
+              onOpenDrawPad={openDrawPad}
               onBack={() => flip(false)}
             />
           </View>
@@ -156,6 +164,16 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
           </Pressable>
         </Animated.View>
       </Animated.View>
+
+      {/* Zone de dessin : seulement si le kanji fait partie des réponses à trouver */}
+      {hiddenFields.includes('kanji') && (
+        <KanjiDrawModal
+          visible={isDrawPadOpen}
+          value={answers.kanji ?? ''}
+          onChangeValue={(text) => updateAnswer('kanji', text)}
+          onClose={() => setIsDrawPadOpen(false)}
+        />
+      )}
     </View>
   );
 }
@@ -199,6 +217,7 @@ type VersoProps = {
   isChecked: boolean;
   onChangeAnswer: (field: GameMode, text: string) => void;
   onValidate: () => void;
+  onOpenDrawPad: () => void;
   onBack: () => void;
 };
 
@@ -210,6 +229,7 @@ function Verso({
   isChecked,
   onChangeAnswer,
   onValidate,
+  onOpenDrawPad,
   onBack,
 }: VersoProps) {
   return (
@@ -258,9 +278,8 @@ function Verso({
               {field === 'kanji' && (
                 <Pressable
                   className="items-center justify-center rounded-xl bg-primary px-4"
-                  onPress={() => {
-                    // TODO : ouvrir la zone de dessin (étape KanjiCanvas)
-                  }}
+                  onPress={onOpenDrawPad}
+                  disabled={isChecked}
                 >
                   <Ionicons name="brush" size={22} color={ICON_COLOR} />
                 </Pressable>
