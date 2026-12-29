@@ -1,0 +1,71 @@
+import { apiFetch, ApiError, clearTokens, MOBILE_CLIENT_HEADERS, refreshAccessToken, storeTokens } from './client';
+import { API_URL } from './config';
+import { tokenStorage } from './token-storage';
+
+/** Profil renvoyé par GET /api/me. */
+export type Me = {
+  id: number;
+  email: string;
+  firstname: string | null;
+  lastname: string | null;
+  avatar: string | null;
+};
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  Accept: 'application/json',
+  ...MOBILE_CLIENT_HEADERS,
+};
+
+export async function login(email: string, password: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/login_check`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+  } catch {
+    throw new Error("Impossible de joindre le serveur. Vérifie ton réseau et l'adresse de l'API.");
+  }
+
+  if (response.status === 401) {
+    throw new ApiError(401, 'Email ou mot de passe incorrect.');
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, `Erreur ${response.status} lors de la connexion.`);
+  }
+
+  const data = (await response.json()) as { token?: string; refresh_token?: string };
+  if (!data.token || !data.refresh_token) {
+    // Arrive si le MobileRefreshTokenSubscriber n'est pas actif côté Symfony
+    throw new Error('Réponse de connexion incomplète : refresh token absent.');
+  }
+  await storeTokens({ token: data.token, refresh_token: data.refresh_token });
+}
+
+export async function logout(): Promise<void> {
+  const refreshToken = await tokenStorage.getRefreshToken();
+  if (refreshToken) {
+    try {
+      // Invalide le refresh token en base : il ne pourra plus servir
+      await fetch(`${API_URL}/token/invalidate`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch {
+      // Hors-ligne : on déconnecte quand même l'appli
+    }
+  }
+  await clearTokens();
+}
+
+/** Au démarrage : récupère un access token grâce au refresh token stocké. */
+export async function restoreSession(): Promise<boolean> {
+  return (await refreshAccessToken()) !== null;
+}
+
+export function fetchMe(): Promise<Me> {
+  return apiFetch<Me>('/me');
+}
