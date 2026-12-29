@@ -5,3 +5,6 @@ export type Kanji = {
 };
 
 export type GameMode = 'kanji' | 'reading' | 'translation';
+
+/** Réponses tapées par l'utilisateur, par champ. */
+export type Answers = Partial<Record<GameMode, string>>;
