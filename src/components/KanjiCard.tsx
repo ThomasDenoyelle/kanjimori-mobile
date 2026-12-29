@@ -1,3 +1,4 @@
+import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
 import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { isCorrect } from '@/utils/answers';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,12 +15,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-const FIELD_LABELS: Record<GameMode, string> = {
-  kanji: 'Kanji',
-  reading: 'Lecture',
-  translation: 'Traduction',
-};
-
 // Taille du texte au recto selon le champ affiché.
 // Les classes sont écrites en entier pour que Tailwind les détecte.
 const FRONT_TEXT_SIZES: Record<GameMode, string> = {
@@ -27,8 +22,6 @@ const FRONT_TEXT_SIZES: Record<GameMode, string> = {
   reading: 'text-5xl',
   translation: 'text-4xl',
 };
-
-const ALL_FIELDS: GameMode[] = ['kanji', 'reading', 'translation'];
 
 // Les icônes sont des composants tiers : elles ne lisent pas className,
 // leur couleur se passe en prop (blanc = primary-container-content).
