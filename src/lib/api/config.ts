@@ -1,10 +1,25 @@
-// Les variables EXPO_PUBLIC_* sont remplacées par leur valeur au moment du bundle.
-// Elles finissent donc dans l'appli : n'y mets jamais de secret.
-const url = process.env.EXPO_PUBLIC_API_URL;
+import Constants from 'expo-constants';
 
-if (!url) {
-  throw new Error('EXPO_PUBLIC_API_URL manquant : copie .env.example en .env.local et relance Metro.');
+// Port HTTP du Symfony local (nginx, docker-compose.yaml du dépôt kanji)
+const LOCAL_API_PORT = 8080;
+
+function resolveApiUrl(): string {
+  // 1. Adresse explicite : obligatoire pour une appli compilée, facultative en dev.
+  // Les variables EXPO_PUBLIC_* finissent dans l'appli : n'y mets jamais de secret.
+  const explicitUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (explicitUrl) {
+    return explicitUrl.replace(/\/$/, '');
+  }
+
+  // 2. En dev : le téléphone a chargé l'appli depuis Metro (ex. « 192.168.1.118:8081 »).
+  // Symfony tourne sur le même Mac, donc on reprend cette IP, même si elle change.
+  const metroHost = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (__DEV__ && metroHost) {
+    return `http://${metroHost}:${LOCAL_API_PORT}/api`;
+  }
+
+  throw new Error("Adresse de l'API inconnue : définis EXPO_PUBLIC_API_URL (voir .env.example).");
 }
 
-/** URL de base de l'API, sans slash final (ex. http://192.168.1.131:8080/api). */
-export const API_URL = url.replace(/\/$/, '');
+/** URL de base de l'API, sans slash final (ex. http://192.168.1.118:8080/api). */
+export const API_URL = resolveApiUrl();

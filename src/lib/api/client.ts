@@ -1,4 +1,5 @@
 import { API_URL } from './config';
+import { fetchWithTimeout } from './http';
 import { tokenStorage } from './token-storage';
 
 /** Erreur renvoyée par l'API, avec son code HTTP. */
@@ -59,7 +60,7 @@ async function doRefresh(): Promise<string | null> {
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/token/refresh`, {
+    response = await fetchWithTimeout(`${API_URL}/token/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...MOBILE_CLIENT_HEADERS },
       body: JSON.stringify({ refresh_token: refreshToken }),
@@ -102,7 +103,7 @@ type ApiRequestInit = Omit<RequestInit, 'headers'> & {
  */
 export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   const send = (token: string | null) =>
-    fetch(`${API_URL}${path}`, {
+    fetchWithTimeout(`${API_URL}${path}`, {
       ...init,
       headers: {
         Accept: 'application/ld+json',

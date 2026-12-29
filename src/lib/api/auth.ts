@@ -1,5 +1,6 @@
 import { apiFetch, ApiError, clearTokens, MOBILE_CLIENT_HEADERS, refreshAccessToken, storeTokens } from './client';
 import { API_URL } from './config';
+import { fetchWithTimeout } from './http';
 import { tokenStorage } from './token-storage';
 
 /** Profil renvoyé par GET /api/me. */
@@ -20,13 +21,13 @@ const JSON_HEADERS = {
 export async function login(email: string, password: string): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/login_check`, {
+    response = await fetchWithTimeout(`${API_URL}/login_check`, {
       method: 'POST',
       headers: JSON_HEADERS,
       body: JSON.stringify({ email: email.trim(), password }),
     });
   } catch {
-    throw new Error("Impossible de joindre le serveur. Vérifie ton réseau et l'adresse de l'API.");
+    throw new Error(`Impossible de joindre le serveur (${API_URL}).`);
   }
 
   if (response.status === 401) {
@@ -49,7 +50,7 @@ export async function logout(): Promise<void> {
   if (refreshToken) {
     try {
       // Invalide le refresh token en base : il ne pourra plus servir
-      await fetch(`${API_URL}/token/invalidate`, {
+      await fetchWithTimeout(`${API_URL}/token/invalidate`, {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ refresh_token: refreshToken }),
