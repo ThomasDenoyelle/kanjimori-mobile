@@ -3,6 +3,7 @@ import '../global.css';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 // L'écran de démarrage reste affiché tant qu'on ne sait pas si l'utilisateur est connecté
@@ -11,6 +12,8 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <AuthProvider>
+      {/* Heure et batterie en blanc, lisibles sur notre fond sombre */}
+      <StatusBar style="light" />
       <RootNavigator />
     </AuthProvider>
   );
@@ -35,7 +38,6 @@ function RootNavigator() {
     <Stack
       screenOptions={{
         headerShown: false,
-        statusBarStyle: 'light',
         // Fond des écrans pendant les transitions (= base-200), pour éviter un flash blanc
         contentStyle: { backgroundColor: '#191e24' },
       }}
