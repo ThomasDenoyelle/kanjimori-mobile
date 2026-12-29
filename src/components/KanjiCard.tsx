@@ -1,6 +1,7 @@
 import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { isCorrect } from '@/utils/answers';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
@@ -71,6 +72,8 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
 
   function flip(toBack: boolean) {
     Keyboard.dismiss();
+    // Vibration légère, comme le « clic » d'une carte qu'on retourne
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsFlipped(toBack);
     rotation.value = withTiming(toBack ? 1 : 0, {
       duration: reduceMotion ? 0 : FLIP_DURATION,
@@ -97,6 +100,11 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
     const allCorrect = hiddenFields.every((field) => isCorrect(answers[field] ?? '', kanji[field]));
     Keyboard.dismiss();
     setIsChecked(true);
+    // Vibrations « système » de succès / d'erreur : l'utilisateur les reconnaît
+    // car ce sont les mêmes que dans les autres applis du téléphone
+    Haptics.notificationAsync(
+      allCorrect ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+    );
     if (!allCorrect) {
       shakeCard();
     }
