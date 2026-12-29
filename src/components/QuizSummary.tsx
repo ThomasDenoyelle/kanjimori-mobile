@@ -1,12 +1,17 @@
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 type QuizSummaryProps = {
   score: number;
   total: number;
+  saveStatus: SaveStatus;
+  onRetrySave: () => void;
   onRestart: () => void;
+  onQuit: () => void;
 };
 
-export default function QuizSummary({ score, total, onRestart }: QuizSummaryProps) {
+export default function QuizSummary({ score, total, saveStatus, onRetrySave, onRestart, onQuit }: QuizSummaryProps) {
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
 
   return (
@@ -22,9 +27,30 @@ export default function QuizSummary({ score, total, onRestart }: QuizSummaryProp
         <Text className="mt-2 text-lg text-secondary">{percent} % de bonnes réponses</Text>
       </View>
 
-      <Pressable className="w-full items-center rounded-xl bg-primary py-3" onPress={onRestart}>
-        <Text className="text-lg font-bold text-primary-content">Recommencer</Text>
-      </Pressable>
+      {/* Enregistrement de la tentative sur le serveur */}
+      <View className="h-6 flex-row items-center gap-2">
+        {saveStatus === 'saving' && (
+          <>
+            <ActivityIndicator size="small" color="#ffffff" />
+            <Text className="text-sm text-primary-container-content/60">Enregistrement…</Text>
+          </>
+        )}
+        {saveStatus === 'saved' && <Text className="text-sm text-success">Résultat enregistré ✓</Text>}
+        {saveStatus === 'error' && (
+          <Pressable onPress={onRetrySave} hitSlop={8}>
+            <Text className="text-sm text-error">Échec de l’enregistrement · Réessayer</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <View className="w-full gap-3">
+        <Pressable className="items-center rounded-xl bg-primary py-3" onPress={onRestart}>
+          <Text className="text-lg font-bold text-primary-content">Rejouer</Text>
+        </Pressable>
+        <Pressable className="items-center rounded-xl border-2 border-primary-container-content/30 py-3" onPress={onQuit}>
+          <Text className="text-lg font-bold text-primary-container-content">Retour aux quiz</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

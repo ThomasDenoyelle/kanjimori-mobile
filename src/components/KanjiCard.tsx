@@ -42,7 +42,7 @@ const PERSPECTIVE = 1000;
 type KanjiCardProps = Kanji & {
   mode: GameMode;
   /** Appelée une fois la réponse validée, pour prévenir l'écran parent. */
-  onAnswered?: (allCorrect: boolean) => void;
+  onAnswered?: (result: { allCorrect: boolean; answers: Answers }) => void;
 };
 
 export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps) {
@@ -108,7 +108,7 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
     if (!allCorrect) {
       shakeCard();
     }
-    onAnswered?.(allCorrect);
+    onAnswered?.({ allCorrect, answers });
   }
 
   // Le recto tourne de 0° à 180°, le verso de -180° à 0°.

@@ -1,95 +1,103 @@
-import KanjiCard from '@/components/KanjiCard';
-import QuizHeader from '@/components/QuizHeader';
-import QuizSummary from '@/components/QuizSummary';
-import { SAMPLE_KANJIS } from '@/data/sample-kanjis';
-import { GameMode } from '@/types/kanji';
-import { shuffle } from '@/utils/shuffle';
-import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text } from 'react-native';
+import { useAuth } from '@/contexts/auth-context';
+import { fetchQuizzes, Quiz } from '@/lib/api/quizzes';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// Mode fixe pour l'instant : on le rendra choisissable plus tard
-const MODE: GameMode = 'reading';
+export default function QuizListScreen() {
+  const { user, signOut } = useAuth();
+  // Marges de sécurité (encoche, barre d'état) : le contenu ne passe pas dessous
+  const insets = useSafeAreaInsets();
 
-export default function HomeScreen() {
-  // Fonction passée à useState : le mélange n'est fait qu'une fois, à la création de l'écran
-  const [kanjis, setKanjis] = useState(() => shuffle(SAMPLE_KANJIS));
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [score, setScore] = useState(0);
-  const [hasAnswered, setHasAnswered] = useState(false);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // État dérivé : calculé à chaque rendu au lieu d'être stocké
-  const total = kanjis.length;
-  const isFinished = currentIndex >= total;
-  const currentKanji = kanjis[currentIndex];
-  const isLastQuestion = currentIndex === total - 1;
-  // La barre avance dès que la question en cours est validée
-  const progress = (currentIndex + (hasAnswered ? 1 : 0)) / total;
-
-  function handleAnswered(allCorrect: boolean) {
-    setHasAnswered(true);
-    if (allCorrect) {
-      setScore((prev) => prev + 1);
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      setQuizzes(await fetchQuizzes());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de charger les quiz.');
     }
-  }
+  }, []);
 
-  function goToNext() {
-    setCurrentIndex((prev) => prev + 1);
-    setHasAnswered(false);
-  }
+  useEffect(() => {
+    load().finally(() => setIsLoading(false));
+  }, [load]);
 
-  function restart() {
-    setKanjis(shuffle(SAMPLE_KANJIS));
-    setCurrentIndex(0);
-    setScore(0);
-    setHasAnswered(false);
+  async function refresh() {
+    setIsRefreshing(true);
+    await load();
+    setIsRefreshing(false);
   }
 
   return (
-    // Remonte le contenu quand le clavier s'ouvre.
-    // iOS : on ajoute du padding en bas. Android : le système redimensionne déjà la fenêtre.
-    <KeyboardAvoidingView
-      className="flex-1 bg-base-200"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <View className="flex-1 bg-base-200" style={{ paddingTop: insets.top }}>
+      {/* En-tête */}
+      <View className="flex-row items-center justify-between px-6 pb-4 pt-2">
+        <View>
+          <Text className="text-3xl font-bold text-primary">KanjiMori</Text>
+          {user?.firstname && (
+            <Text className="text-base text-base-content/60">Bonjour {user.firstname} !</Text>
+          )}
+        </View>
+        <Pressable onPress={signOut} hitSlop={12} accessibilityLabel="Se déconnecter">
+          <Ionicons name="log-out-outline" size={26} color="#ffffff" />
+        </Pressable>
+      </View>
+
+      {isLoading ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color="#7c3aed" size="large" />
+        </View>
+      ) : (
+        <FlatList
+          data={quizzes}
+          keyExtractor={(quiz) => String(quiz.id)}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}
+          // Tirer la liste vers le bas pour la recharger
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#ffffff" />}
+          ListHeaderComponent={
+            error ? <Text className="mb-2 text-center text-error">{error}</Text> : undefined
+          }
+          ListEmptyComponent={
+            error ? undefined : (
+              <Text className="mt-10 text-center text-base-content/60">
+                Aucun quiz pour l’instant. Crée-en un sur le site !
+              </Text>
+            )
+          }
+          renderItem={({ item }) => <QuizRow quiz={item} isMine={item.author?.id === user?.id} />}
+        />
+      )}
+    </View>
+  );
+}
+
+function QuizRow({ quiz, isMine }: { quiz: Quiz; isMine: boolean }) {
+  const count = quiz.questions.length;
+
+  return (
+    <Pressable
+      className="flex-row items-center gap-4 rounded-2xl bg-primary-container p-5"
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+      onPress={() => router.push(`/quiz/${quiz.id}`)}
     >
-      {/* Toucher le fond ferme le clavier */}
-      <Pressable
-        className="flex-1 items-center justify-center gap-6"
-        onPress={Keyboard.dismiss}
-        accessible={false}
-      >
-        <Text className="text-4xl font-bold text-primary">KanjiMori</Text>
-
-        {isFinished ? (
-          <QuizSummary score={score} total={total} onRestart={restart} />
-        ) : (
-          <>
-            <QuizHeader
-              questionNumber={currentIndex + 1}
-              total={total}
-              progress={progress}
-              score={score}
-              mode={MODE}
-            />
-
-            {/* key change à chaque question : React recrée la carte,
-                donc réponses, retournement et animation repartent de zéro */}
-            <KanjiCard
-              key={currentIndex}
-              mode={MODE}
-              {...currentKanji}
-              onAnswered={handleAnswered}
-            />
-
-            {hasAnswered && (
-              <Pressable className="w-80 items-center rounded-xl bg-primary py-3" onPress={goToNext}>
-                <Text className="text-lg font-bold text-primary-content">
-                  {isLastQuestion ? 'Voir le résultat' : 'Question suivante'}
-                </Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </Pressable>
-    </KeyboardAvoidingView>
+      <View className="flex-1 gap-1">
+        <Text className="text-lg font-bold text-primary-container-content" numberOfLines={2}>
+          {quiz.title}
+        </Text>
+        <Text className="text-sm text-primary-container-content/60">
+          {count} question{count > 1 ? 's' : ''}
+          {!isMine && quiz.author?.firstname ? ` · par ${quiz.author.firstname}` : ''}
+          {quiz.isPublic ? ' · public' : ''}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color="#a78bfa" />
+    </Pressable>
   );
 }
