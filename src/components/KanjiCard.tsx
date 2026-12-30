@@ -16,11 +16,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import KanjiDrawModal from './KanjiDrawModal';
 
+// Police de chaque champ : japonaise pour le kanji et la lecture, système pour le français
+const FIELD_FONTS: Record<GameMode, string> = {
+  kanji: 'font-jp',
+  reading: 'font-jp',
+  translation: 'font-bold',
+};
+
 // Taille du texte au recto selon le champ affiché.
 // Les classes sont écrites en entier pour que Tailwind les détecte.
+// leading-[…] : la police japonaise est haute, sans ça le haut des kanjis serait coupé.
 const FRONT_TEXT_SIZES: Record<GameMode, string> = {
-  kanji: 'text-8xl',
-  reading: 'text-5xl',
+  kanji: 'text-8xl leading-[144px]',
+  reading: 'text-5xl leading-[72px]',
   translation: 'text-4xl',
 };
 
@@ -141,6 +149,7 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
           <View className={FACE_CLASSES}>
             <Verso
               question={kanji[mode]}
+              mode={mode}
               kanji={kanji}
               fields={hiddenFields}
               answers={answers}
@@ -193,7 +202,7 @@ function Recto({ value, mode }: RectoProps) {
         {FIELD_LABELS[mode]}
       </Text>
 
-      <Text className={`${FRONT_TEXT_SIZES[mode]} font-bold text-primary-container-content`}>
+      <Text className={`${FRONT_TEXT_SIZES[mode]} ${FIELD_FONTS[mode]} text-primary-container-content`}>
         {value}
       </Text>
 
@@ -211,6 +220,7 @@ function Recto({ value, mode }: RectoProps) {
 // et prévient la carte via les fonctions on...
 type VersoProps = {
   question: string;
+  mode: GameMode;
   kanji: Kanji;
   fields: GameMode[];
   answers: Answers;
@@ -223,6 +233,7 @@ type VersoProps = {
 
 function Verso({
   question,
+  mode,
   kanji,
   fields,
   answers,
@@ -236,7 +247,9 @@ function Verso({
     <View className="w-full gap-6">
       {/* En-tête : la question rappelée + retour au recto */}
       <View className="flex-row items-center justify-between">
-        <Text className="flex-1 text-2xl font-bold text-primary-container-content">
+        <Text
+          className={`flex-1 text-2xl leading-[36px] ${FIELD_FONTS[mode]} text-primary-container-content`}
+        >
           {question}
         </Text>
         <Pressable onPress={onBack} hitSlop={12}>
@@ -264,7 +277,9 @@ function Verso({
 
             <View className="flex-row gap-2">
               <TextInput
-                className={`flex-1 rounded-xl border-2 px-4 py-3 text-lg text-primary-container-content ${borderClass}`}
+                className={`flex-1 rounded-xl border-2 px-4 py-3 text-lg text-primary-container-content ${
+                  field === 'translation' ? '' : 'font-jp'
+                } ${borderClass}`}
                 value={answer}
                 onChangeText={(text) => onChangeAnswer(field, text)}
                 editable={!isChecked}
@@ -287,7 +302,9 @@ function Verso({
             </View>
 
             {isChecked && !correct && (
-              <Text className="text-sm text-error">Réponse : {kanji[field]}</Text>
+              <Text className="text-sm text-error">
+                Réponse : <Text className={FIELD_FONTS[field]}>{kanji[field]}</Text>
+              </Text>
             )}
           </View>
         );

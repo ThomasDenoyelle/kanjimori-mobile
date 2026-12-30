@@ -78,7 +78,7 @@ export default function KanjiDrawModal({ visible, value, onChangeValue, onClose 
 
           {/* Aperçu de la réponse en cours */}
           <View className="w-full flex-row items-center justify-between rounded-xl bg-base-300 px-4 py-3">
-            <Text className="flex-1 text-3xl text-base-content">{value}</Text>
+            <Text className="flex-1 font-jp text-3xl leading-[44px] text-base-content">{value}</Text>
             <Pressable onPress={deleteLastChar} hitSlop={12} disabled={value.length === 0}>
               <Ionicons
                 name="backspace"
@@ -108,7 +108,7 @@ export default function KanjiDrawModal({ visible, value, onChangeValue, onClose 
                   className="h-12 w-12 items-center justify-center rounded-xl border-2 border-primary bg-primary-container"
                   onPress={() => pickCandidate(char)}
                 >
-                  <Text className="text-2xl text-primary-container-content">{char}</Text>
+                  <Text className="font-jp text-2xl leading-[36px] text-primary-container-content">{char}</Text>
                 </Pressable>
               ))
             )}

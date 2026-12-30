@@ -2,6 +2,11 @@
 @import 'uniwind';
 
 @theme {
+  /* Police japonaise (chargée dans _layout.tsx). Sans elle, Android peut afficher
+     la forme chinoise de certains kanjis (直, 骨, 写…). Un seul poids est embarqué :
+     ne combine pas font-jp avec font-bold. */
+  --font-jp: 'NotoSansJP_500Medium';
+
   --color-base-100: #1d232a;
   --color-base-200: #191e24;
   --color-base-300: #15191e;

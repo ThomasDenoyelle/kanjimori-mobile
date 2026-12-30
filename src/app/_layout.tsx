@@ -1,12 +1,14 @@
 import '../global.css';
 
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
-// L'écran de démarrage reste affiché tant qu'on ne sait pas si l'utilisateur est connecté
+// L'écran de démarrage reste affiché tant que la police n'est pas chargée
+// et qu'on ne sait pas si l'utilisateur est connecté
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -21,14 +23,21 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { status } = useAuth();
+  // La clé est le nom utilisé par --font-jp dans global.css
+  const [fontsLoaded, fontError] = useFonts({
+    NotoSansJP_500Medium: require('@/assets/fonts/NotoSansJP_500Medium.ttf'),
+  });
+
+  // Si la police échoue, on affiche quand même l'appli avec celle du système
+  const isReady = status !== 'loading' && (fontsLoaded || fontError !== null);
 
   useEffect(() => {
-    if (status !== 'loading') {
+    if (isReady) {
       SplashScreen.hideAsync();
     }
-  }, [status]);
+  }, [isReady]);
 
-  if (status === 'loading') {
+  if (!isReady) {
     return null;
   }
 
