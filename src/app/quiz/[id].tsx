@@ -1,13 +1,14 @@
 import BackLink from '@/components/BackLink';
 import QuizSession from '@/components/QuizSession';
 import { SaveStatus } from '@/components/QuizSummary';
+import { RetryButton } from '@/components/Screen';
 import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
 import { useAuth } from '@/contexts/auth-context';
 import { useApiData } from '@/hooks/use-api-data';
 import { deleteQuiz, fetchQuiz, QuestionResult, saveQuizAttempt } from '@/lib/api/quizzes';
 import { GameMode } from '@/types/kanji';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +22,7 @@ export default function QuizScreen() {
 
   // Rechargé au retour sur l'écran, pour afficher le quiz qu'on vient de modifier
   const loadQuiz = useCallback(() => fetchQuiz(id), [id]);
-  const { data: quiz, error } = useApiData(loadQuiz, { reloadOnFocus: true });
+  const { data: quiz, error, refresh } = useApiData(loadQuiz, { reloadOnFocus: true });
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Réglages choisis avant de jouer, comme sur le site
@@ -83,6 +84,7 @@ export default function QuizScreen() {
     return (
       <Centered>
         <Text className="text-center text-error">{error}</Text>
+        <RetryButton onPress={refresh} />
         <BackLink />
       </Centered>
     );
@@ -108,6 +110,8 @@ export default function QuizScreen() {
   if (isPlaying) {
     return (
       <View className="flex-1 bg-base-200" style={{ paddingTop: insets.top }}>
+        {/* Pendant la partie, pas de retour par balayage : il perdrait les réponses sans prévenir */}
+        <Stack.Screen options={{ gestureEnabled: results !== null }} />
         <QuizSession
           key={sessionKey}
           title={quiz.title}
@@ -118,6 +122,7 @@ export default function QuizScreen() {
           saveStatus={saveStatus}
           onRetrySave={() => results && save(results)}
           onRestart={restart}
+          onAbandon={() => setIsPlaying(false)}
           onQuit={() => router.back()}
         />
       </View>
@@ -131,6 +136,7 @@ export default function QuizScreen() {
 
   return (
     <View className="flex-1 bg-base-200 px-8" style={{ paddingTop: insets.top + 8 }}>
+      <Stack.Screen options={{ gestureEnabled: true }} />
       <View className="flex-row items-center justify-between">
         <BackLink />
         {isMine && (

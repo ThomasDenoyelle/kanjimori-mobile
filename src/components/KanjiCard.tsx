@@ -3,7 +3,7 @@ import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { isCorrect } from '@/utils/answers';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { ComponentRef, RefObject, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
@@ -47,6 +47,9 @@ const FLIP_EASING = Easing.inOut(Easing.cubic);
 // Distance (en px) entre l'œil et la carte : plus elle est petite, plus l'effet 3D est marqué
 const PERSPECTIVE = 1000;
 
+/** Champs de saisie du verso, par nom, pour leur donner le focus depuis le code. */
+type InputRefs = RefObject<Partial<Record<GameMode, ComponentRef<typeof TextInput> | null>>>;
+
 type KanjiCardProps = Kanji & {
   mode: GameMode;
   /** Appelée une fois la réponse validée, pour prévenir l'écran parent. */
@@ -63,6 +66,11 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
 
   // Les deux champs à trouver = tous les champs sauf celui du recto
   const hiddenFields = ALL_FIELDS.filter((field) => field !== mode);
+
+  const inputRefs: InputRefs = useRef({});
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Si la carte disparaît pendant l'animation, on annule le focus prévu
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
 
   // Si l'utilisateur a activé « Réduire les animations » sur son téléphone, on les coupe
   const reduceMotion = useReducedMotion();
@@ -82,6 +90,29 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
       duration: reduceMotion ? 0 : FLIP_DURATION,
       easing: FLIP_EASING,
     });
+
+    clearTimeout(focusTimer.current);
+    if (toBack && !isChecked) {
+      // Le clavier attend la fin du retournement, pour ne pas gêner l'animation
+      focusTimer.current = setTimeout(focusFirstEmptyField, reduceMotion ? 0 : FLIP_DURATION);
+    }
+  }
+
+  function focusFirstEmptyField() {
+    const field = hiddenFields.find((name) => !answers[name]?.trim());
+    if (field) inputRefs.current[field]?.focus();
+  }
+
+  /** Touche « suivant » du clavier : champ d'après, puis validation si tout est rempli. */
+  function submitField(field: GameMode) {
+    const next = hiddenFields[hiddenFields.indexOf(field) + 1];
+    if (next) {
+      inputRefs.current[next]?.focus();
+    } else if (hiddenFields.every((name) => answers[name]?.trim())) {
+      validate();
+    } else {
+      focusFirstEmptyField();
+    }
   }
 
   function shakeCard() {
@@ -100,6 +131,7 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
   }
 
   function openDrawPad() {
+    clearTimeout(focusTimer.current);
     Keyboard.dismiss();
     setIsDrawPadOpen(true);
   }
@@ -155,6 +187,8 @@ export default function KanjiCard({ mode, onAnswered, ...kanji }: KanjiCardProps
               answers={answers}
               isChecked={isChecked}
               onChangeAnswer={updateAnswer}
+              inputRefs={inputRefs}
+              onSubmitField={submitField}
               onValidate={validate}
               onOpenDrawPad={openDrawPad}
               onBack={() => flip(false)}
@@ -226,6 +260,8 @@ type VersoProps = {
   answers: Answers;
   isChecked: boolean;
   onChangeAnswer: (field: GameMode, text: string) => void;
+  inputRefs: InputRefs;
+  onSubmitField: (field: GameMode) => void;
   onValidate: () => void;
   onOpenDrawPad: () => void;
   onBack: () => void;
@@ -239,6 +275,8 @@ function Verso({
   answers,
   isChecked,
   onChangeAnswer,
+  inputRefs,
+  onSubmitField,
   onValidate,
   onOpenDrawPad,
   onBack,
@@ -258,7 +296,7 @@ function Verso({
       </View>
 
       {/* Un bloc par champ à trouver */}
-      {fields.map((field) => {
+      {fields.map((field, index) => {
         const answer = answers[field] ?? '';
         const correct = isCorrect(answer, kanji[field]);
 
@@ -277,6 +315,9 @@ function Verso({
 
             <View className="flex-row gap-2">
               <TextInput
+                ref={(input) => {
+                  inputRefs.current[field] = input;
+                }}
                 className={`flex-1 rounded-xl border-2 px-4 py-3 text-lg text-primary-container-content ${
                   field === 'translation' ? '' : 'font-jp'
                 } ${borderClass}`}
@@ -288,6 +329,9 @@ function Verso({
                 // Réglages mobiles : pas de majuscule auto ni de correction automatique
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType={index === fields.length - 1 ? 'done' : 'next'}
+                submitBehavior="submit"
+                onSubmitEditing={() => onSubmitField(field)}
               />
 
               {field === 'kanji' && (
