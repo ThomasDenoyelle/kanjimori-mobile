@@ -36,3 +36,58 @@ export async function fetchJoinedClasses(userId: number): Promise<Folder[]> {
 export function fetchFolder(id: number | string): Promise<Folder> {
   return apiFetch<Folder>(`/folders/${id}`);
 }
+
+/** Contenu du formulaire de dossier. */
+export type FolderInput = {
+  title: string;
+  description: string;
+  isPublic: boolean;
+  quizIds: number[];
+};
+
+// API Platform désigne une relation par son adresse (IRI), pas par son id
+const quizIri = (id: number) => `/api/quizzes/${id}`;
+
+function serializeFolder({ title, description, isPublic, quizIds }: FolderInput) {
+  return {
+    title: title.trim(),
+    description: description.trim() || null,
+    // Ignoré par Symfony pour un sous-dossier, qui suit toujours son parent
+    isPublic,
+    quizzes: quizIds.map(quizIri),
+  };
+}
+
+function patchFolder(id: number, body: object): Promise<Folder> {
+  return apiFetch<Folder>(`/folders/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function createFolder(input: FolderInput, parentId?: number | string): Promise<Folder> {
+  return apiFetch<Folder>('/folders', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...serializeFolder(input),
+      ...(parentId ? { parent: `/api/folders/${parentId}` } : {}),
+    }),
+  });
+}
+
+export function updateFolder(id: number, input: FolderInput): Promise<Folder> {
+  return patchFolder(id, serializeFolder(input));
+}
+
+/** Range un quiz dans un dossier, sans toucher à ceux qui y sont déjà. */
+export async function addQuizToFolder(folderId: number | string, quizId: number): Promise<void> {
+  const folder = await fetchFolder(folderId);
+  const ids = (folder.quizzes ?? []).map((quiz) => quiz.id);
+  await patchFolder(folder.id, { quizzes: [...ids, quizId].map(quizIri) });
+}
+
+/** Supprime le dossier et ses sous-dossiers. Les quiz sont gardés. */
+export function deleteFolder(id: number): Promise<void> {
+  return apiFetch<void>(`/folders/${id}`, { method: 'DELETE' });
+}

@@ -2,15 +2,13 @@ import KanjiDrawModal from '@/components/KanjiDrawModal';
 import QuestionEditor from '@/components/QuestionEditor';
 import Screen, { ScreenTitle, SectionTitle } from '@/components/Screen';
 import { ALL_FIELDS } from '@/constants/game';
+import { useConfirmLeave } from '@/hooks/use-confirm-leave';
 import { Quiz, QuizInput } from '@/lib/api/quizzes';
 import { GameMode, Kanji } from '@/types/kanji';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { ComponentRef, useEffect, useRef, useState } from 'react';
+import { ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  BackHandler,
   Keyboard,
   Pressable,
   ScrollView,
@@ -68,6 +66,7 @@ export default function QuizForm({ heading, quiz, onSubmit }: QuizFormProps) {
   // Version de départ, pour savoir si quelque chose a changé
   const [initialState] = useState(() => JSON.stringify([title, isPublic, drafts]));
   const isDirty = JSON.stringify([title, isPublic, drafts]) !== initialState;
+  const cancel = useConfirmLeave({ isDirty, isSaving });
   const drawingDraft = drafts.find((draft) => draft.key === drawingKey);
 
   function updateDraft(key: number, field: GameMode, text: string) {
@@ -86,28 +85,6 @@ export default function QuizForm({ heading, quiz, onSubmit }: QuizFormProps) {
   function removeDraft(key: number) {
     setDrafts((prev) => prev.filter((draft) => draft.key !== key));
   }
-
-  function cancel() {
-    if (isSaving) return;
-    if (!isDirty) {
-      router.back();
-      return;
-    }
-    Alert.alert('Abandonner ?', 'Tes modifications seront perdues.', [
-      { text: 'Continuer', style: 'cancel' },
-      { text: 'Abandonner', style: 'destructive', onPress: () => router.back() },
-    ]);
-  }
-
-  // Bouton retour d'Android : même confirmation que « Annuler ».
-  // Sur iOS, le balayage de retour est désactivé pour cet écran (voir _layout.tsx).
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      cancel();
-      return true;
-    });
-    return () => subscription.remove();
-  });
 
   async function save() {
     if (isSaving) return;

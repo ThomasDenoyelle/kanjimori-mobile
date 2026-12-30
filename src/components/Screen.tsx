@@ -9,12 +9,14 @@ type ScreenProps = {
   isRefreshing?: boolean;
   /** Si présent, tirer l'écran vers le bas recharge les données. */
   onRefresh?: () => void;
+  /** Laisse de la place en bas pour le bouton flottant. */
+  hasFab?: boolean;
   /** Pour faire défiler l'écran depuis le code. */
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 };
 
 /** Base commune des écrans qui défilent : fond, marges, chargement, erreur, rechargement. */
-export default function Screen({ children, isLoading, error, isRefreshing = false, onRefresh, scrollRef }: ScreenProps) {
+export default function Screen({ children, isLoading, error, isRefreshing = false, onRefresh, hasFab = false, scrollRef }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -33,7 +35,7 @@ export default function Screen({ children, isLoading, error, isRefreshing = fals
         gap: 24,
         paddingHorizontal: 24,
         paddingTop: Platform.OS === 'android' ? insets.top + 16 : 16,
-        paddingBottom: 32,
+        paddingBottom: hasFab ? 104 : 32,
       }}
       refreshControl={
         onRefresh ? (
