@@ -1,4 +1,4 @@
-import { fetchMe, login, logout, Me, restoreSession } from '@/lib/api/auth';
+import { fetchMe, login, logout, Me, readStoredSession } from '@/lib/api/auth';
 import { onSessionExpired } from '@/lib/api/client';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 
@@ -24,17 +24,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function restore() {
-      const restored = await restoreSession();
+      // Trousseau illisible (rare) : on repart de l'écran de connexion
+      const session = await readStoredSession().catch(() => null);
       if (cancelled) return;
-      if (restored) {
-        try {
-          setUser(await fetchMe());
-        } catch {
-          // Le profil n'est pas indispensable pour jouer
-        }
-        setStatus('signedIn');
-      } else {
+      if (!session) {
         setStatus('signedOut');
+        return;
+      }
+
+      // On ouvre l'appli tout de suite, même hors-ligne, avec le dernier profil connu…
+      setUser(session.user);
+      setStatus('signedIn');
+      // … puis on le met à jour en arrière-plan
+      try {
+        const me = await fetchMe();
+        if (!cancelled) setUser(me);
+      } catch {
+        // Hors-ligne : on garde le profil enregistré
       }
     }
     restore();

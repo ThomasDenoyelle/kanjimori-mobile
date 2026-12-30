@@ -1,4 +1,4 @@
-import { apiFetch, ApiError, clearTokens, MOBILE_CLIENT_HEADERS, refreshAccessToken, storeTokens } from './client';
+import { apiFetch, ApiError, clearTokens, MOBILE_CLIENT_HEADERS, storeTokens } from './client';
 import { API_URL } from './config';
 import { fetchWithTimeout } from './http';
 import { tokenStorage } from './token-storage';
@@ -64,11 +64,18 @@ export async function logout(): Promise<void> {
   await clearTokens();
 }
 
-/** Au démarrage : récupère un access token grâce au refresh token stocké. */
-export async function restoreSession(): Promise<boolean> {
-  return (await refreshAccessToken()) !== null;
+/**
+ * Session enregistrée sur le téléphone, ou null s'il n'y en a pas. Aucun appel réseau :
+ * le premier appel à l'API demandera un access token, et déconnectera si la session est finie.
+ */
+export async function readStoredSession(): Promise<{ user: Me | null } | null> {
+  if (!(await tokenStorage.getRefreshToken())) return null;
+  const json = await tokenStorage.getUser();
+  return { user: json ? (JSON.parse(json) as Me) : null };
 }
 
-export function fetchMe(): Promise<Me> {
-  return apiFetch<Me>('/me');
+export async function fetchMe(): Promise<Me> {
+  const me = await apiFetch<Me>('/me');
+  await tokenStorage.setUser(JSON.stringify(me));
+  return me;
 }

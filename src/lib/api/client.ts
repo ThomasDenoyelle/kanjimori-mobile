@@ -49,7 +49,7 @@ export async function storeTokens(data: TokenResponse): Promise<void> {
 
 export async function clearTokens(): Promise<void> {
   accessToken = null;
-  await tokenStorage.deleteRefreshToken();
+  await Promise.all([tokenStorage.deleteRefreshToken(), tokenStorage.deleteUser()]);
 }
 
 async function doRefresh(): Promise<string | null> {
@@ -58,24 +58,22 @@ async function doRefresh(): Promise<string | null> {
     return null;
   }
 
-  let response: Response;
-  try {
-    response = await fetchWithTimeout(`${API_URL}/token/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...MOBILE_CLIENT_HEADERS },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
-  } catch {
-    // Pas de réseau : on garde le refresh token, il resservira plus tard
+  // Sans réseau, l'erreur remonte telle quelle : le refresh token est gardé
+  const response = await fetchWithTimeout(`${API_URL}/token/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...MOBILE_CLIENT_HEADERS },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+
+  // Refresh token expiré, révoqué ou déjà utilisé : la session est finie
+  if (response.status === 401) {
+    await clearTokens();
     return null;
   }
 
+  // Panne du serveur : la session n'y est pour rien, on la garde aussi
   if (!response.ok) {
-    // Refresh token expiré, révoqué ou déjà utilisé : la session est finie
-    if (response.status === 401) {
-      await clearTokens();
-    }
-    return null;
+    throw new ApiError(response.status, 'Le serveur a un problème. Réessaie dans un instant.');
   }
 
   const data = (await response.json()) as TokenResponse;
@@ -83,14 +81,28 @@ async function doRefresh(): Promise<string | null> {
   return data.token;
 }
 
-/** Demande un nouvel access token. Renvoie null si la session ne peut pas être renouvelée. */
-export function refreshAccessToken(): Promise<string | null> {
+/**
+ * Demande un nouvel access token. Deux échecs bien distincts :
+ * - null : la session est finie, il faut se reconnecter ;
+ * - erreur levée : serveur injoignable ou en panne, la session reste valable.
+ */
+function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = doRefresh().finally(() => {
       refreshPromise = null;
     });
   }
   return refreshPromise;
+}
+
+/** Comme refreshAccessToken, mais prévient l'appli si la session est finie. */
+async function renewAccessToken(): Promise<string> {
+  const token = await refreshAccessToken();
+  if (!token) {
+    sessionExpiredListeners.forEach((listener) => listener());
+    throw new ApiError(401, 'Ta session a expiré, reconnecte-toi.');
+  }
+  return token;
 }
 
 type ApiRequestInit = Omit<RequestInit, 'headers'> & {
@@ -102,26 +114,21 @@ type ApiRequestInit = Omit<RequestInit, 'headers'> & {
  * on le renouvelle une fois puis on rejoue la requête.
  */
 export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
-  const send = (token: string | null) =>
+  const send = (token: string) =>
     fetchWithTimeout(`${API_URL}${path}`, {
       ...init,
       headers: {
         Accept: 'application/ld+json',
         ...(init.body ? { 'Content-Type': 'application/ld+json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Authorization: `Bearer ${token}`,
         ...init.headers,
       },
     });
 
-  let response = await send(accessToken ?? (await refreshAccessToken()));
+  let response = await send(accessToken ?? (await renewAccessToken()));
 
   if (response.status === 401) {
-    const newToken = await refreshAccessToken();
-    if (!newToken) {
-      sessionExpiredListeners.forEach((listener) => listener());
-      throw new ApiError(401, 'Ta session a expiré, reconnecte-toi.');
-    }
-    response = await send(newToken);
+    response = await send(await renewAccessToken());
   }
 
   if (!response.ok) {

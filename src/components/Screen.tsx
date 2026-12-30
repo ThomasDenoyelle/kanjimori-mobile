@@ -1,5 +1,5 @@
 import { ComponentRef, ReactNode, Ref } from 'react';
-import { ActivityIndicator, Platform, RefreshControl, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type ScreenProps = {
@@ -42,9 +42,22 @@ export default function Screen({ children, isLoading, error, isRefreshing = fals
       }
     >
       {children}
-      {error && <Text className="text-center text-error">{error}</Text>}
+      {error && (
+        <View className="items-center gap-3">
+          <Text className="text-center text-error">{error}</Text>
+          {onRefresh && <RetryButton onPress={onRefresh} />}
+        </View>
+      )}
       {isLoading && !error && <ActivityIndicator className="mt-16" color="#a78bfa" size="large" />}
     </ScrollView>
+  );
+}
+
+export function RetryButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable className="rounded-xl border-2 border-base-content/20 px-6 py-2" onPress={onPress}>
+      <Text className="font-bold text-base-content">Réessayer</Text>
+    </Pressable>
   );
 }
 
