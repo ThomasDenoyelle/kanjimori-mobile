@@ -67,6 +67,7 @@ function RootNavigator() {
         <Stack.Screen name="quiz/[id]" />
         {/* Pas de retour par balayage : il ferait perdre la saisie sans prévenir */}
         <Stack.Screen name="quiz/new" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="quiz/edit/[id]" options={{ gestureEnabled: false }} />
       </Stack.Protected>
 
       {/* Et l'inverse : une fois connecté, l'écran de connexion n'est plus accessible */}

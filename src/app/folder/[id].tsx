@@ -10,7 +10,10 @@ import { Text, View } from 'react-native';
 export default function FolderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const load = useCallback(() => fetchFolder(id), [id]);
-  const { data: folder, error, isRefreshing, refresh } = useApiData(load);
+  const { data: folder, error, isRefreshing, refresh } = useApiData(load, {
+    // Un quiz modifié ou supprimé doit l'être ici aussi au retour
+    reloadOnFocus: true,
+  });
 
   const children = folder?.children ?? [];
   const quizzes = folder?.quizzes ?? [];

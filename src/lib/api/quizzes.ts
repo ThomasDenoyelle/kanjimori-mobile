@@ -60,26 +60,45 @@ export async function fetchRecentAttempts(): Promise<QuizAttempt[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-type NewQuiz = {
+/** Contenu du formulaire. Une question sans id est nouvelle. */
+export type QuizInput = {
   title: string;
   isPublic: boolean;
-  questions: Kanji[];
+  questions: (Kanji & { id?: number })[];
 };
 
-/** Crée un quiz avec ses questions, en une seule requête. L'auteur est ajouté par Symfony. */
-export function createQuiz({ title, isPublic, questions }: NewQuiz): Promise<Quiz> {
-  return apiFetch<Quiz>('/quizzes', {
-    method: 'POST',
-    body: JSON.stringify({
-      title: title.trim(),
-      isPublic,
-      questions: questions.map(({ kanji, reading, translation }) => ({
-        kanji: kanji.trim(),
-        reading: reading.trim(),
-        translation: translation.trim(),
-      })),
-    }),
+function serializeQuiz({ title, isPublic, questions }: QuizInput): string {
+  return JSON.stringify({
+    title: title.trim(),
+    isPublic,
+    questions: questions.map(({ id, kanji, reading, translation }) => ({
+      id, // JSON.stringify retire la clé si elle vaut undefined
+      kanji: kanji.trim(),
+      reading: reading.trim(),
+      translation: translation.trim(),
+    })),
   });
+}
+
+/** Crée un quiz avec ses questions, en une seule requête. L'auteur est ajouté par Symfony. */
+export function createQuiz(input: QuizInput): Promise<Quiz> {
+  return apiFetch<Quiz>('/quizzes', { method: 'POST', body: serializeQuiz(input) });
+}
+
+/**
+ * Modifie un quiz. L'id de chaque question permet à Symfony de la mettre à jour
+ * sans toucher à l'historique ; les questions absentes de la liste sont supprimées.
+ */
+export function updateQuiz(quizId: number, input: QuizInput): Promise<Quiz> {
+  return apiFetch<Quiz>(`/quizzes/${quizId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: serializeQuiz(input),
+  });
+}
+
+export function deleteQuiz(quizId: number): Promise<void> {
+  return apiFetch<void>(`/quizzes/${quizId}`, { method: 'DELETE' });
 }
 
 export function fetchQuiz(id: number | string): Promise<Quiz> {

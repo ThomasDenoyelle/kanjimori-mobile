@@ -2,11 +2,14 @@ import BackLink from '@/components/BackLink';
 import QuizSession from '@/components/QuizSession';
 import { SaveStatus } from '@/components/QuizSummary';
 import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
-import { fetchQuiz, Quiz, QuestionResult, saveQuizAttempt } from '@/lib/api/quizzes';
+import { useAuth } from '@/contexts/auth-context';
+import { useApiData } from '@/hooks/use-api-data';
+import { deleteQuiz, fetchQuiz, QuestionResult, saveQuizAttempt } from '@/lib/api/quizzes';
 import { GameMode } from '@/types/kanji';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function QuizScreen() {
@@ -14,8 +17,12 @@ export default function QuizScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
 
-  const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+
+  // Rechargé au retour sur l'écran, pour afficher le quiz qu'on vient de modifier
+  const loadQuiz = useCallback(() => fetchQuiz(id), [id]);
+  const { data: quiz, error } = useApiData(loadQuiz, { reloadOnFocus: true });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Réglages choisis avant de jouer, comme sur le site
   const [mode, setMode] = useState<GameMode>('kanji');
@@ -27,15 +34,28 @@ export default function QuizScreen() {
   const [results, setResults] = useState<QuestionResult[] | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchQuiz(id)
-      .then((data) => !cancelled && setQuiz(data))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Quiz introuvable.'));
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  async function remove() {
+    if (!quiz) return;
+    setIsDeleting(true);
+    try {
+      await deleteQuiz(quiz.id);
+      router.back();
+    } catch (e) {
+      setIsDeleting(false);
+      Alert.alert('Suppression impossible', e instanceof Error ? e.message : undefined);
+    }
+  }
+
+  function confirmRemove() {
+    Alert.alert(
+      'Supprimer ce quiz ?',
+      'Ses questions et toutes les parties jouées dessus seront effacées définitivement.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Supprimer', style: 'destructive', onPress: remove },
+      ],
+    );
+  }
 
   async function save(sessionResults: QuestionResult[]) {
     if (!quiz) return;
@@ -59,7 +79,7 @@ export default function QuizScreen() {
     setSessionKey((prev) => prev + 1);
   }
 
-  if (error) {
+  if (error && !quiz) {
     return (
       <Centered>
         <Text className="text-center text-error">{error}</Text>
@@ -106,10 +126,38 @@ export default function QuizScreen() {
 
   // Écran de réglages avant la partie
   const count = quiz.questions.length;
+  // Symfony vérifie aussi que l'on est l'auteur : ici, on évite juste d'afficher les boutons
+  const isMine = user !== null && quiz.author?.id === user.id;
 
   return (
     <View className="flex-1 bg-base-200 px-8" style={{ paddingTop: insets.top + 8 }}>
-      <BackLink />
+      <View className="flex-row items-center justify-between">
+        <BackLink />
+        {isMine && (
+          <View className="flex-row items-center gap-6">
+            <Pressable
+              onPress={() => router.push(`/quiz/edit/${quiz.id}`)}
+              disabled={isDeleting}
+              hitSlop={12}
+              accessibilityLabel="Modifier le quiz"
+            >
+              <Ionicons name="create-outline" size={24} color="#a78bfa" />
+            </Pressable>
+            <Pressable
+              onPress={confirmRemove}
+              disabled={isDeleting}
+              hitSlop={12}
+              accessibilityLabel="Supprimer le quiz"
+            >
+              {isDeleting ? (
+                <ActivityIndicator color="#ff5252" />
+              ) : (
+                <Ionicons name="trash-outline" size={24} color="#ff5252" />
+              )}
+            </Pressable>
+          </View>
+        )}
+      </View>
 
       <View className="flex-1 justify-center gap-8">
         <View className="items-center gap-2">
