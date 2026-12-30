@@ -2,16 +2,15 @@ import ListRow from '@/components/ListRow';
 import Screen, { ScreenTitle } from '@/components/Screen';
 import { useAuth } from '@/contexts/auth-context';
 import { useApiData } from '@/hooks/use-api-data';
-import { fetchMe, Me } from '@/lib/api/auth';
+import { Me } from '@/lib/api/auth';
 import { AVATARS_URL } from '@/lib/api/config';
 import { router } from 'expo-router';
 import { Alert, Image, Pressable, Text, View } from 'react-native';
 
 export default function AccountScreen() {
-  const { user, signOut } = useAuth();
-  const { data, error, isRefreshing, refresh } = useApiData(fetchMe);
-  // Le profil déjà connu s'affiche tout de suite, puis laisse la place à la version à jour
-  const me = data ?? user;
+  // Le profil déjà connu s'affiche tout de suite, puis refreshUser le met à jour
+  const { user: me, signOut, refreshUser } = useAuth();
+  const { error, isRefreshing, refresh } = useApiData(refreshUser);
 
   function confirmSignOut() {
     Alert.alert('Se déconnecter ?', undefined, [
@@ -46,10 +45,22 @@ export default function AccountScreen() {
         </>
       )}
 
-      <ListRow icon="information-circle-outline" title="Crédits" onPress={() => router.push('/credits')} />
+      <View className="gap-3">
+        <ListRow
+          icon="create-outline"
+          title="Modifier mon compte"
+          subtitle="Nom, email, mot de passe"
+          onPress={() => router.push('/edit-account')}
+        />
+        <ListRow icon="information-circle-outline" title="Crédits" onPress={() => router.push('/credits')} />
+      </View>
 
       <Pressable className="items-center rounded-xl border-2 border-error py-3" onPress={confirmSignOut}>
         <Text className="text-lg font-bold text-error">Se déconnecter</Text>
+      </Pressable>
+
+      <Pressable className="items-center py-2" onPress={() => router.push('/delete-account')} hitSlop={8}>
+        <Text className="text-base text-base-content/60 underline">Supprimer mon compte</Text>
       </Pressable>
     </Screen>
   );

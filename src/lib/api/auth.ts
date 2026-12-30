@@ -79,3 +79,27 @@ export async function fetchMe(): Promise<Me> {
   await tokenStorage.setUser(JSON.stringify(me));
   return me;
 }
+
+/** Champs modifiables du compte. Un champ absent n'est pas modifié. */
+export type AccountInput = {
+  firstname?: string;
+  lastname?: string;
+  email?: string;
+  plainPassword?: string;
+  /** Obligatoire avec email ou plainPassword. */
+  currentPassword?: string;
+};
+
+export function patchAccount(userId: number, input: AccountInput): Promise<unknown> {
+  return apiFetch(`/users/${userId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function removeAccount(userId: number): Promise<void> {
+  await apiFetch<void>(`/users/${userId}`, { method: 'DELETE' });
+  // Symfony a déjà révoqué les jetons : il reste à les oublier ici
+  await clearTokens();
+}

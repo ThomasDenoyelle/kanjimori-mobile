@@ -105,6 +105,13 @@ async function renewAccessToken(): Promise<string> {
   return token;
 }
 
+/** Message lisible d'une erreur d'API Platform. */
+function errorMessage(body: unknown): string | undefined {
+  const error = body as { detail?: string; violations?: { message: string }[] } | undefined;
+  // Erreur de validation : « detail » commence par le nom technique du champ, pas « violations »
+  return error?.violations?.[0]?.message ?? error?.detail;
+}
+
 type ApiRequestInit = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
 };
@@ -138,9 +145,7 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
     } catch {
       // Réponse sans JSON
     }
-    const detail =
-      typeof body === 'object' && body !== null && 'detail' in body ? String(body.detail) : null;
-    throw new ApiError(response.status, detail ?? `Erreur ${response.status}`, body);
+    throw new ApiError(response.status, errorMessage(body) ?? `Erreur ${response.status}`, body);
   }
 
   if (response.status === 204) {

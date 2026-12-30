@@ -1,6 +1,16 @@
-import { fetchMe, login, logout, Me, readStoredSession } from '@/lib/api/auth';
-import { onSessionExpired } from '@/lib/api/client';
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import {
+  AccountInput,
+  fetchMe,
+  login,
+  logout,
+  Me,
+  patchAccount,
+  readStoredSession,
+  removeAccount,
+} from '@/lib/api/auth';
+import { clearTokens, onSessionExpired } from '@/lib/api/client';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 
 type AuthStatus = 'loading' | 'signedIn' | 'signedOut';
 
@@ -9,6 +19,10 @@ type AuthContextValue = {
   user: Me | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Recharge le profil depuis l'API. */
+  refreshUser: () => Promise<Me>;
+  updateAccount: (input: AccountInput) => Promise<void>;
+  deleteAccount: () => Promise<void>;
 };
 
 // Un contexte rend une valeur accessible à tous les composants qu'il entoure,
@@ -74,8 +88,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }
 
+  const refreshUser = useCallback(async () => {
+    const me = await fetchMe();
+    setUser(me);
+    return me;
+  }, []);
+
+  async function updateAccount(input: AccountInput) {
+    const { id, email } = user ?? (await fetchMe());
+    await patchAccount(id, input);
+
+    // Un nouvel email ou mot de passe annule tous les jetons, y compris le nôtre :
+    // on se reconnecte aussitôt avec les nouveaux identifiants, sans que ça se voie
+    if (input.email || input.plainPassword) {
+      try {
+        await login(input.email ?? email, input.plainPassword ?? input.currentPassword ?? '');
+      } catch {
+        await clearTokens();
+        setUser(null);
+        setStatus('signedOut');
+        Alert.alert('Compte modifié', 'Reconnecte-toi avec tes nouveaux identifiants.');
+        return;
+      }
+    }
+
+    try {
+      await refreshUser();
+    } catch {
+      // Déjà enregistré côté serveur : le profil se mettra à jour au prochain chargement
+    }
+  }
+
+  async function deleteAccount() {
+    const { id } = user ?? (await fetchMe());
+    await removeAccount(id);
+    setUser(null);
+    setStatus('signedOut');
+  }
+
   return (
-    <AuthContext.Provider value={{ status, user, signIn, signOut }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ status, user, signIn, signOut, refreshUser, updateAccount, deleteAccount }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 

@@ -65,6 +65,8 @@ function RootNavigator() {
         {/* Hors des onglets : ces écrans passent par-dessus la barre */}
         <Stack.Screen name="folder/[id]" />
         <Stack.Screen name="credits" />
+        <Stack.Screen name="edit-account" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="quiz/[id]" />
         {/* Pas de retour par balayage : il ferait perdre la saisie sans prévenir */}
         <Stack.Screen name="quiz/new" options={{ gestureEnabled: false }} />
