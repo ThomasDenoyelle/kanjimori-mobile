@@ -29,11 +29,6 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Bibliothèque</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="sheets">
-        <NativeTabs.Trigger.Icon sf={{ default: 'text.book.closed', selected: 'text.book.closed.fill' }} md="menu_book" />
-        <NativeTabs.Trigger.Label>Fiches</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-
       <NativeTabs.Trigger name="community">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="groups" />
         <NativeTabs.Trigger.Label>Communauté</NativeTabs.Trigger.Label>

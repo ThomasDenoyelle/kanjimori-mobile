@@ -17,6 +17,8 @@ const SIZE = 56;
 const MARGIN = 16;
 // Distance entre le bouton principal et les autres, disposés en quart de cercle
 const RADIUS = 88;
+// Avec trois boutons, il faut plus de place entre eux
+const WIDE_RADIUS = 120;
 const IOS_TAB_BAR_HEIGHT = 49;
 
 type CreateFabProps = {
@@ -39,6 +41,9 @@ export default function CreateFab({ folderId, aboveTabBar = false }: CreateFabPr
 
   // Android ajoute lui-même la hauteur de la barre d'onglets, iOS non
   const tabBarOffset = Platform.OS === 'ios' ? insets.bottom + IOS_TAB_BAR_HEIGHT : 0;
+  // Un dossier ne contient que des quiz et des sous-dossiers : pas de fiche à y créer
+  const hasSheet = folderId === undefined;
+  const radius = hasSheet ? WIDE_RADIUS : RADIUS;
   const bottom = MARGIN + (aboveTabBar ? tabBarOffset : insets.bottom);
 
   function toggle(open: boolean) {
@@ -50,7 +55,7 @@ export default function CreateFab({ folderId, aboveTabBar = false }: CreateFabPr
     });
   }
 
-  function openForm(pathname: '/quiz/new' | '/folder/new') {
+  function openForm(pathname: '/quiz/new' | '/folder/new' | '/sheet/new') {
     toggle(false);
     router.push({ pathname, params: folderId ? { folder: folderId } : {} });
   }
@@ -88,14 +93,28 @@ export default function CreateFab({ folderId, aboveTabBar = false }: CreateFabPr
           label="Quiz"
           icon="albums"
           angle={90}
+          radius={radius}
           progress={progress}
           isOpen={isOpen}
           onPress={() => openForm('/quiz/new')}
         />
+        {hasSheet && (
+          <FabAction
+            label="Fiche"
+            isFeminine
+            icon="book"
+            angle={135}
+            radius={radius}
+            progress={progress}
+            isOpen={isOpen}
+            onPress={() => openForm('/sheet/new')}
+          />
+        )}
         <FabAction
           label={folderId ? 'Sous-dossier' : 'Dossier'}
           icon="folder"
           angle={180}
+          radius={radius}
           progress={progress}
           isOpen={isOpen}
           onPress={() => openForm('/folder/new')}
@@ -119,19 +138,23 @@ export default function CreateFab({ folderId, aboveTabBar = false }: CreateFabPr
 
 type FabActionProps = {
   label: string;
+  /** Pour l'accord lu par les lecteurs d'écran : « Nouvelle fiche ». */
+  isFeminine?: boolean;
   icon: keyof typeof Ionicons.glyphMap;
   /** Direction de sortie, en degrés : 90 = vers le haut, 180 = vers la gauche. */
   angle: number;
+  /** Distance au bouton principal. */
+  radius: number;
   progress: SharedValue<number>;
   isOpen: boolean;
   onPress: () => void;
 };
 
-function FabAction({ label, icon, angle, progress, isOpen, onPress }: FabActionProps) {
+function FabAction({ label, isFeminine = false, icon, angle, radius, progress, isOpen, onPress }: FabActionProps) {
   const radians = (angle * Math.PI) / 180;
-  const x = Math.cos(radians) * RADIUS;
+  const x = Math.cos(radians) * radius;
   // À l'écran, l'axe vertical est orienté vers le bas
-  const y = -Math.sin(radians) * RADIUS;
+  const y = -Math.sin(radians) * radius;
 
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -152,7 +175,7 @@ function FabAction({ label, icon, angle, progress, isOpen, onPress }: FabActionP
         className="h-14 w-14 items-center justify-center rounded-full border-2 border-primary bg-primary-container shadow-lg"
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Nouveau ${label.toLowerCase()}`}
+        accessibilityLabel={`${isFeminine ? 'Nouvelle' : 'Nouveau'} ${label.toLowerCase()}`}
       >
         <Ionicons name={icon} size={24} color="#ffffff" />
       </Pressable>

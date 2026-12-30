@@ -1,20 +1,69 @@
 import BackLink from '@/components/BackLink';
 import Screen, { EmptyText, ScreenTitle } from '@/components/Screen';
 import { useApiData } from '@/hooks/use-api-data';
-import { fetchSheet, SheetItem } from '@/lib/api/sheets';
+import { deleteSheet, fetchSheet, SheetItem } from '@/lib/api/sheets';
 import { formatDate, plural } from '@/utils/format';
-import { useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
-import { Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
 export default function SheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const load = useCallback(() => fetchSheet(id), [id]);
-  const { data: sheet, error, isRefreshing, refresh } = useApiData(load);
+  const { data: sheet, error, isRefreshing, refresh } = useApiData(load, {
+    // Au retour du formulaire, la fiche affiche les modifications
+    reloadOnFocus: true,
+  });
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function remove() {
+    setIsDeleting(true);
+    try {
+      await deleteSheet(Number(id));
+      router.back();
+    } catch (e) {
+      setIsDeleting(false);
+      Alert.alert('Suppression impossible', e instanceof Error ? e.message : undefined);
+    }
+  }
+
+  function confirmRemove() {
+    Alert.alert('Supprimer cette fiche ?', 'Tous ses mots seront effacés définitivement.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Supprimer', style: 'destructive', onPress: remove },
+    ]);
+  }
 
   return (
     <Screen isLoading={!sheet} error={error} isRefreshing={isRefreshing} onRefresh={refresh}>
-      <BackLink />
+      <View className="flex-row items-center justify-between">
+        <BackLink />
+        {sheet && (
+          <View className="flex-row items-center gap-6">
+            <Pressable
+              onPress={() => router.push(`/sheet/edit/${id}`)}
+              disabled={isDeleting}
+              hitSlop={12}
+              accessibilityLabel="Modifier la fiche"
+            >
+              <Ionicons name="create-outline" size={24} color="#a78bfa" />
+            </Pressable>
+            <Pressable
+              onPress={confirmRemove}
+              disabled={isDeleting}
+              hitSlop={12}
+              accessibilityLabel="Supprimer la fiche"
+            >
+              {isDeleting ? (
+                <ActivityIndicator color="#ff5252" />
+              ) : (
+                <Ionicons name="trash-outline" size={24} color="#ff5252" />
+              )}
+            </Pressable>
+          </View>
+        )}
+      </View>
 
       {sheet && (
         <>

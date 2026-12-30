@@ -15,7 +15,7 @@ export default function NewQuizScreen() {
         await addQuizToFolder(folderId, quiz.id);
       } catch {
         // Le quiz existe déjà : relancer l'enregistrement en créerait un deuxième
-        Alert.alert('Quiz créé, mais pas rangé', 'Tu le trouveras dans « Mes quiz ». Ajoute-le en modifiant le dossier.');
+        Alert.alert('Quiz créé, mais pas rangé', 'Tu le trouveras dans ta bibliothèque. Ajoute-le en modifiant le dossier.');
       }
     }
     // replace : « Retour » depuis le quiz mène à l'écran précédent, pas à ce formulaire
