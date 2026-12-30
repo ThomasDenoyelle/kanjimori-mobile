@@ -2,6 +2,7 @@ import BackLink from '@/components/BackLink';
 import Screen, { EmptyText, ScreenTitle } from '@/components/Screen';
 import { useApiData } from '@/hooks/use-api-data';
 import { deleteSheet, fetchSheet, SheetItem } from '@/lib/api/sheets';
+import { shareSheetPdf } from '@/lib/sheet-pdf';
 import { formatDate, plural } from '@/utils/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,6 +17,19 @@ export default function SheetScreen() {
     reloadOnFocus: true,
   });
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  async function exportPdf() {
+    if (!sheet) return;
+    setIsExporting(true);
+    try {
+      await shareSheetPdf(sheet);
+    } catch (e) {
+      Alert.alert('Export impossible', e instanceof Error ? e.message : undefined);
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   async function remove() {
     setIsDeleting(true);
@@ -77,15 +91,52 @@ export default function SheetScreen() {
           {sheet.items.length === 0 ? (
             <EmptyText>Cette fiche ne contient aucun mot.</EmptyText>
           ) : (
-            <View className="rounded-2xl bg-primary-container px-4">
-              {sheet.items.map((item, index) => (
-                <WordRow key={item.id} item={item} position={index + 1} />
-              ))}
-            </View>
+            <>
+              <View className="flex-row gap-3">
+                <SheetAction
+                  icon="albums-outline"
+                  label="Créer un quiz"
+                  onPress={() => router.push({ pathname: '/quiz/new', params: { sheet: sheet.id } })}
+                />
+                <SheetAction
+                  icon="document-outline"
+                  label="Exporter en PDF"
+                  isLoading={isExporting}
+                  onPress={exportPdf}
+                />
+              </View>
+
+              <View className="rounded-2xl bg-primary-container px-4">
+                {sheet.items.map((item, index) => (
+                  <WordRow key={item.id} item={item} position={index + 1} />
+                ))}
+              </View>
+            </>
           )}
         </>
       )}
     </Screen>
+  );
+}
+
+type SheetActionProps = {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  isLoading?: boolean;
+  onPress: () => void;
+};
+
+function SheetAction({ icon, label, isLoading = false, onPress }: SheetActionProps) {
+  return (
+    <Pressable
+      className="flex-1 flex-row items-center justify-center gap-2 rounded-xl border-2 border-primary px-2 py-3"
+      onPress={onPress}
+      disabled={isLoading}
+      accessibilityRole="button"
+    >
+      {isLoading ? <ActivityIndicator size="small" color="#a78bfa" /> : <Ionicons name={icon} size={20} color="#a78bfa" />}
+      <Text className="shrink text-sm font-bold text-base-content">{label}</Text>
+    </Pressable>
   );
 }
 

@@ -1,6 +1,6 @@
 import WordListForm from '@/components/WordListForm';
 import { ALL_FIELDS } from '@/constants/game';
-import { Quiz, QuizInput } from '@/lib/api/quizzes';
+import { QuizInput } from '@/lib/api/quizzes';
 import { Kanji } from '@/types/kanji';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
@@ -20,8 +20,8 @@ const findMissingFields = (word: Kanji) => ALL_FIELDS.filter((field) => word[fie
 
 type QuizFormProps = {
   heading: string;
-  /** Quiz à modifier. Absent pour une création. */
-  quiz?: Quiz;
+  /** Valeurs de départ : le quiz à modifier, ou une création préremplie. */
+  quiz?: Partial<QuizInput>;
   /** Enregistre puis quitte l'écran. Une erreur levée ici s'affiche dans le formulaire. */
   onSubmit: (input: QuizInput) => Promise<void>;
 };

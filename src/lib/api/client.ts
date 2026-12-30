@@ -105,6 +105,14 @@ async function renewAccessToken(): Promise<string> {
   return token;
 }
 
+/**
+ * En-têtes pour un téléchargement fait par le système (expo-file-system), hors d'apiFetch.
+ * Il ne peut pas rejouer la requête après un 401 : on part donc toujours d'un token neuf.
+ */
+export async function freshAuthHeaders(): Promise<Record<string, string>> {
+  return { Authorization: `Bearer ${await renewAccessToken()}` };
+}
+
 /** Message lisible d'une erreur d'API Platform. */
 function errorMessage(body: unknown): string | undefined {
   const error = body as { detail?: string; violations?: { message: string }[] } | undefined;
