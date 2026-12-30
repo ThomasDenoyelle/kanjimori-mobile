@@ -1,9 +1,9 @@
+import BackLink from '@/components/BackLink';
 import QuizSession from '@/components/QuizSession';
 import { SaveStatus } from '@/components/QuizSummary';
 import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
 import { fetchQuiz, Quiz, QuestionResult, saveQuizAttempt } from '@/lib/api/quizzes';
 import { GameMode } from '@/types/kanji';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
@@ -162,13 +162,4 @@ export default function QuizScreen() {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <View className="flex-1 items-center justify-center gap-6 bg-base-200 px-8">{children}</View>;
-}
-
-function BackLink() {
-  return (
-    <Pressable className="flex-row items-center gap-1 self-start py-2" onPress={() => router.back()} hitSlop={8}>
-      <Ionicons name="chevron-back" size={22} color="#a78bfa" />
-      <Text className="text-base font-semibold text-secondary">Quiz</Text>
-    </Pressable>
-  );
 }

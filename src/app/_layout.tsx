@@ -2,7 +2,7 @@ import '../global.css';
 
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -11,12 +11,20 @@ import { useEffect } from 'react';
 // et qu'on ne sait pas si l'utilisateur est connecté
 SplashScreen.preventAutoHideAsync();
 
+// Thème des composants natifs de navigation : fond base-200, pour éviter un flash blanc
+const NAVIGATION_THEME = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: '#191e24', primary: '#7c3aed' },
+};
+
 export default function RootLayout() {
   return (
     <AuthProvider>
       {/* Heure et batterie en blanc, lisibles sur notre fond sombre */}
       <StatusBar style="light" />
-      <RootNavigator />
+      <ThemeProvider value={NAVIGATION_THEME}>
+        <RootNavigator />
+      </ThemeProvider>
     </AuthProvider>
   );
 }
@@ -53,7 +61,9 @@ function RootNavigator() {
     >
       {/* Écrans accessibles seulement connecté : sinon, redirection vers login */}
       <Stack.Protected guard={isSignedIn}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
+        {/* Hors des onglets : ces écrans passent par-dessus la barre */}
+        <Stack.Screen name="folder/[id]" />
         <Stack.Screen name="quiz/[id]" />
       </Stack.Protected>
 

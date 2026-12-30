@@ -1,16 +1,37 @@
 import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { apiFetch } from './client';
+import { fetchAll, fetchPage } from './collection';
 
 /** Une question d'un quiz, telle que renvoyée par l'API (mêmes champs que Kanji, plus l'id). */
 export type Question = Kanji & { id: number };
+
+export type Author = {
+  id: number;
+  firstname?: string | null;
+  lastname?: string | null;
+};
 
 export type Quiz = {
   id: number;
   title: string;
   isPublic: boolean;
   createdAt: string;
-  author: { id: number; firstname: string | null; lastname: string | null } | null;
+  author: Author | null;
   questions: Question[];
+};
+
+/** Quiz dans une liste : dans un dossier, l'API ne donne que l'id et le titre. */
+export type QuizSummaryData = Pick<Quiz, 'id' | 'title'> & Partial<Quiz>;
+
+/** Une partie jouée, sur le site ou dans l'appli. */
+export type QuizAttempt = {
+  id: number;
+  score: number;
+  maxScore: number;
+  mode: string;
+  createdAt: string;
+  quiz: { id: number; title: string };
+  answerAttempts: unknown[];
 };
 
 /** Résultat d'une question pendant une session. */
@@ -20,15 +41,23 @@ export type QuestionResult = {
   isCorrect: boolean;
 };
 
-// Collection JSON-LD d'API Platform. Selon la config, la liste est dans « member » ou « hydra:member ».
-type Collection<T> = {
-  member?: T[];
-  'hydra:member'?: T[];
-};
+export function fetchMyQuizzes(userId: number): Promise<Quiz[]> {
+  return fetchAll<Quiz>(`/quizzes?author=${userId}`);
+}
 
-export async function fetchQuizzes(): Promise<Quiz[]> {
-  const data = await apiFetch<Collection<Quiz>>('/quizzes');
-  return data.member ?? data['hydra:member'] ?? [];
+/** Les quiz publics des autres utilisateurs. */
+export async function fetchPublicQuizzes(userId: number): Promise<Quiz[]> {
+  const quizzes = await fetchAll<Quiz>('/quizzes?isPublic=true');
+  return quizzes.filter((quiz) => quiz.author?.id !== userId);
+}
+
+/** Les dernières parties terminées, de la plus récente à la plus ancienne. */
+export async function fetchRecentAttempts(): Promise<QuizAttempt[]> {
+  // La première page suffit : Symfony trie les parties par date décroissante
+  const { items } = await fetchPage<QuizAttempt>('/quiz_attempts');
+  return items
+    .filter((attempt) => attempt.answerAttempts.length >= attempt.maxScore)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function fetchQuiz(id: number | string): Promise<Quiz> {

@@ -9,7 +9,9 @@ export type Me = {
   email: string;
   firstname: string | null;
   lastname: string | null;
-  avatar: string | null;
+  /** Nom du fichier, absent si l'utilisateur n'a pas d'avatar. */
+  avatar?: string | null;
+  createdAt: string;
 };
 
 const JSON_HEADERS = {
