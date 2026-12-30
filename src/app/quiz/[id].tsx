@@ -6,7 +6,7 @@ import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
 import { useAuth } from '@/contexts/auth-context';
 import { useApiData } from '@/hooks/use-api-data';
 import { deleteQuiz, fetchQuiz, QuestionResult, saveQuizAttempt } from '@/lib/api/quizzes';
-import { GameMode } from '@/types/kanji';
+import { GameMode, Kanji } from '@/types/kanji';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -32,6 +32,8 @@ export default function QuizScreen() {
 
   // Changer sessionKey recrée QuizSession : c'est notre « Rejouer » (même astuce que key sur la carte)
   const [sessionKey, setSessionKey] = useState(0);
+  // Questions à rejouer. null = tout le quiz
+  const [mistakes, setMistakes] = useState<Kanji[] | null>(null);
   const [results, setResults] = useState<QuestionResult[] | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
 
@@ -74,7 +76,9 @@ export default function QuizScreen() {
     save(sessionResults);
   }
 
-  function restart() {
+  /** Nouvelle partie, avec tout le quiz ou seulement les questions données. */
+  function restart(questions: Kanji[] | null) {
+    setMistakes(questions);
     setResults(null);
     setSaveStatus('idle');
     setSessionKey((prev) => prev + 1);
@@ -114,15 +118,19 @@ export default function QuizScreen() {
         <Stack.Screen options={{ gestureEnabled: results !== null }} />
         <QuizSession
           key={sessionKey}
-          title={quiz.title}
-          questions={quiz.questions}
+          title={mistakes ? 'Mes erreurs' : quiz.title}
+          questions={mistakes ?? quiz.questions}
           mode={mode}
           shuffleQuestions={shuffleQuestions}
           onFinish={handleFinish}
           saveStatus={saveStatus}
           onRetrySave={() => results && save(results)}
-          onRestart={restart}
-          onAbandon={() => setIsPlaying(false)}
+          onReplayMistakes={restart}
+          onRestart={() => restart(null)}
+          onAbandon={() => {
+            setMistakes(null);
+            setIsPlaying(false);
+          }}
           onQuit={() => router.back()}
         />
       </View>

@@ -7,11 +7,24 @@ type QuizSummaryProps = {
   total: number;
   saveStatus: SaveStatus;
   onRetrySave: () => void;
+  /** Nombre de questions ratées. */
+  mistakeCount: number;
+  onReplayMistakes: () => void;
+  /** Rejouer le quiz entier. */
   onRestart: () => void;
   onQuit: () => void;
 };
 
-export default function QuizSummary({ score, total, saveStatus, onRetrySave, onRestart, onQuit }: QuizSummaryProps) {
+export default function QuizSummary({
+  score,
+  total,
+  saveStatus,
+  onRetrySave,
+  mistakeCount,
+  onReplayMistakes,
+  onRestart,
+  onQuit,
+}: QuizSummaryProps) {
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
 
   return (
@@ -24,7 +37,9 @@ export default function QuizSummary({ score, total, saveStatus, onRetrySave, onR
         <Text className="text-6xl font-bold text-primary-container-content">
           {score} / {total}
         </Text>
-        <Text className="mt-2 text-lg text-secondary">{percent} % de bonnes réponses</Text>
+        <Text className="mt-2 text-lg text-secondary">
+          {mistakeCount === 0 ? 'Aucune erreur, bravo !' : `${percent} % de bonnes réponses`}
+        </Text>
       </View>
 
       {/* Enregistrement de la tentative sur le serveur */}
@@ -44,8 +59,19 @@ export default function QuizSummary({ score, total, saveStatus, onRetrySave, onR
       </View>
 
       <View className="w-full gap-3">
-        <Pressable className="items-center rounded-xl bg-primary py-3" onPress={onRestart}>
-          <Text className="text-lg font-bold text-primary-content">Rejouer</Text>
+        {mistakeCount > 0 && (
+          <Pressable className="items-center rounded-xl bg-primary py-3" onPress={onReplayMistakes}>
+            <Text className="text-lg font-bold text-primary-content">Rejouer mes erreurs ({mistakeCount})</Text>
+          </Pressable>
+        )}
+        {/* Bouton principal seulement s'il n'y a pas d'erreurs à revoir */}
+        <Pressable
+          className={`items-center rounded-xl border-2 py-3 ${
+            mistakeCount > 0 ? 'border-primary-container-content/30' : 'border-primary bg-primary'
+          }`}
+          onPress={onRestart}
+        >
+          <Text className="text-lg font-bold text-primary-container-content">Rejouer tout le quiz</Text>
         </Pressable>
         <Pressable className="items-center rounded-xl border-2 border-primary-container-content/30 py-3" onPress={onQuit}>
           <Text className="text-lg font-bold text-primary-container-content">Retour aux quiz</Text>

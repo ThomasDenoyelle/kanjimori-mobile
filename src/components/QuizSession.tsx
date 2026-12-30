@@ -1,5 +1,6 @@
 import KanjiCard from '@/components/KanjiCard';
 import QuizHeader from '@/components/QuizHeader';
+import QuizMistakes from '@/components/QuizMistakes';
 import QuizSummary, { SaveStatus } from '@/components/QuizSummary';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { QuestionResult } from '@/lib/api/quizzes';
@@ -27,6 +28,8 @@ type QuizSessionProps = {
   onFinish: (results: QuestionResult[]) => void;
   saveStatus: SaveStatus;
   onRetrySave: () => void;
+  /** Relance une partie avec ces seules questions. */
+  onReplayMistakes: (questions: Kanji[]) => void;
   onRestart: () => void;
   /** Quitter en cours de partie. */
   onAbandon: () => void;
@@ -42,6 +45,7 @@ export default function QuizSession({
   onFinish,
   saveStatus,
   onRetrySave,
+  onReplayMistakes,
   onRestart,
   onAbandon,
   onQuit,
@@ -60,7 +64,8 @@ export default function QuizSession({
   const currentKanji = kanjis[currentIndex];
   const hasAnswered = results.length > currentIndex;
   const isLastQuestion = currentIndex === total - 1;
-  const score = results.filter((result) => result.isCorrect).length;
+  const mistakes = results.filter((result) => !result.isCorrect);
+  const score = results.length - mistakes.length;
   const progress = results.length / total;
 
   function handleAnswered({ allCorrect, answers }: { allCorrect: boolean; answers: Answers }) {
@@ -128,14 +133,19 @@ export default function QuizSession({
         keyboardShouldPersistTaps="handled"
       >
         {isFinished ? (
-          <QuizSummary
-            score={score}
-            total={total}
-            saveStatus={saveStatus}
-            onRetrySave={onRetrySave}
-            onRestart={onRestart}
-            onQuit={onQuit}
-          />
+          <>
+            <QuizSummary
+              score={score}
+              total={total}
+              saveStatus={saveStatus}
+              onRetrySave={onRetrySave}
+              mistakeCount={mistakes.length}
+              onReplayMistakes={() => onReplayMistakes(mistakes.map((mistake) => mistake.question))}
+              onRestart={onRestart}
+              onQuit={onQuit}
+            />
+            {mistakes.length > 0 && <QuizMistakes mistakes={mistakes} mode={mode} />}
+          </>
         ) : (
           <>
             {/* Caché pendant la saisie : la carte et « Valider » tiennent au-dessus du clavier */}

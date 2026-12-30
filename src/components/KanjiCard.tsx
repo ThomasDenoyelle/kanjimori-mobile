@@ -1,4 +1,4 @@
-import { ALL_FIELDS, FIELD_LABELS } from '@/constants/game';
+import { ALL_FIELDS, FIELD_FONTS, FIELD_LABELS } from '@/constants/game';
 import { Answers, GameMode, Kanji } from '@/types/kanji';
 import { isCorrect } from '@/utils/answers';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -15,13 +15,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import KanjiDrawModal from './KanjiDrawModal';
-
-// Police de chaque champ : japonaise pour le kanji et la lecture, système pour le français
-const FIELD_FONTS: Record<GameMode, string> = {
-  kanji: 'font-jp',
-  reading: 'font-jp',
-  translation: 'font-bold',
-};
 
 // Taille du texte au recto selon le champ affiché.
 // Les classes sont écrites en entier pour que Tailwind les détecte.
