@@ -1,14 +1,13 @@
 import BackLink from '@/components/BackLink';
+import FormField from '@/components/FormField';
 import Screen, { ScreenTitle, SectionTitle } from '@/components/Screen';
 import { useAuth } from '@/contexts/auth-context';
 import { useApiData } from '@/hooks/use-api-data';
 import { useConfirmLeave } from '@/hooks/use-confirm-leave';
-import { AccountInput, Me } from '@/lib/api/auth';
+import { AccountInput, Me, MIN_PASSWORD_LENGTH } from '@/lib/api/auth';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, TextInputProps, View } from 'react-native';
-
-const MIN_PASSWORD_LENGTH = 8;
+import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native';
 
 export default function EditAccountScreen() {
   const { user, refreshUser } = useAuth();
@@ -88,9 +87,9 @@ function AccountForm({ me }: { me: Me }) {
       <ScreenTitle>Modifier mon compte</ScreenTitle>
 
       <View className="gap-4">
-        <Field label="Prénom" value={firstname} onChangeText={setFirstname} autoComplete="given-name" />
-        <Field label="Nom" value={lastname} onChangeText={setLastname} autoComplete="family-name" />
-        <Field
+        <FormField label="Prénom" value={firstname} onChangeText={setFirstname} autoComplete="given-name" />
+        <FormField label="Nom" value={lastname} onChangeText={setLastname} autoComplete="family-name" />
+        <FormField
           label="Email"
           value={email}
           onChangeText={setEmail}
@@ -102,7 +101,7 @@ function AccountForm({ me }: { me: Me }) {
 
       <View className="gap-4">
         <SectionTitle>Changer de mot de passe</SectionTitle>
-        <Field
+        <FormField
           label="Nouveau mot de passe (facultatif)"
           value={newPassword}
           onChangeText={setNewPassword}
@@ -111,7 +110,7 @@ function AccountForm({ me }: { me: Me }) {
           autoComplete="new-password"
         />
         {newPassword !== '' && (
-          <Field
+          <FormField
             label="Confirme le nouveau mot de passe"
             value={confirmation}
             onChangeText={setConfirmation}
@@ -128,7 +127,7 @@ function AccountForm({ me }: { me: Me }) {
             Pour changer ton email ou ton mot de passe, entre ton mot de passe actuel. Tes autres appareils mobiles
             seront déconnectés.
           </Text>
-          <Field
+          <FormField
             label="Mot de passe actuel"
             value={currentPassword}
             onChangeText={setCurrentPassword}
@@ -153,20 +152,5 @@ function AccountForm({ me }: { me: Me }) {
         )}
       </Pressable>
     </Screen>
-  );
-}
-
-function Field({ label, ...inputProps }: { label: string } & TextInputProps) {
-  return (
-    <View className="gap-2">
-      <Text className="text-sm font-semibold text-base-content/70">{label}</Text>
-      <TextInput
-        {...inputProps}
-        accessibilityLabel={label}
-        className="rounded-xl border-2 border-base-content/20 bg-base-100 px-4 py-3 text-lg text-base-content"
-        autoCorrect={false}
-        maxLength={255}
-      />
-    </View>
   );
 }

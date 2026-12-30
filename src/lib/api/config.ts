@@ -24,5 +24,8 @@ function resolveApiUrl(): string {
 /** URL de base de l'API, sans slash final (ex. http://192.168.1.118:8080/api). */
 export const API_URL = resolveApiUrl();
 
+/** Adresse du site, servi par le même Symfony. */
+export const SITE_URL = API_URL.replace(/\/api$/, '');
+
 /** Dossier public des avatars (voir vich_uploader.yaml côté Symfony). */
-export const AVATARS_URL = `${API_URL.replace(/\/api$/, '')}/uploads/avatars`;
+export const AVATARS_URL = `${SITE_URL}/uploads/avatars`;

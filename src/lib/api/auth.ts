@@ -1,4 +1,4 @@
-import { apiFetch, ApiError, clearTokens, MOBILE_CLIENT_HEADERS, storeTokens } from './client';
+import { apiFetch, ApiError, clearTokens, errorMessage, MOBILE_CLIENT_HEADERS, storeTokens } from './client';
 import { API_URL } from './config';
 import { fetchWithTimeout } from './http';
 import { tokenStorage } from './token-storage';
@@ -45,6 +45,30 @@ export async function login(email: string, password: string): Promise<void> {
     throw new Error('Réponse de connexion incomplète : refresh token absent.');
   }
   await storeTokens({ token: data.token, refresh_token: data.refresh_token });
+}
+
+/** Longueur minimale d'un mot de passe, vérifiée aussi par Symfony. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+export type RegistrationInput = {
+  firstname: string;
+  lastname: string;
+  email: string;
+  plainPassword: string;
+};
+
+/** Crée un compte. Il faut ensuite se connecter avec login(). */
+export async function register(input: RegistrationInput): Promise<void> {
+  // Pas apiFetch : à ce stade, on n'a pas de token
+  const response = await fetchWithTimeout(`${API_URL}/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new ApiError(response.status, errorMessage(body) ?? `Erreur ${response.status} lors de l'inscription.`, body);
+  }
 }
 
 export async function logout(): Promise<void> {

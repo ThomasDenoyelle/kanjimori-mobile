@@ -1,4 +1,5 @@
 import { useAuth } from '@/contexts/auth-context';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -89,6 +90,12 @@ export default function LoginScreen() {
             ) : (
               <Text className="text-lg font-bold text-primary-content">Se connecter</Text>
             )}
+          </Pressable>
+
+          <Pressable className="items-center py-2" onPress={() => router.push('/register')} disabled={isSubmitting} hitSlop={8}>
+            <Text className="text-base text-base-content/60">
+              Pas encore de compte ? <Text className="font-bold text-secondary">Crée-en un</Text>
+            </Text>
           </Pressable>
         </View>
       </Pressable>

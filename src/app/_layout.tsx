@@ -78,9 +78,10 @@ function RootNavigator() {
         <Stack.Screen name="folder/edit/[id]" options={{ gestureEnabled: false }} />
       </Stack.Protected>
 
-      {/* Et l'inverse : une fois connecté, l'écran de connexion n'est plus accessible */}
+      {/* Et l'inverse : une fois connecté, ces écrans ne sont plus accessibles */}
       <Stack.Protected guard={!isSignedIn}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
       </Stack.Protected>
     </Stack>
   );

@@ -114,7 +114,7 @@ export async function freshAuthHeaders(): Promise<Record<string, string>> {
 }
 
 /** Message lisible d'une erreur d'API Platform. */
-function errorMessage(body: unknown): string | undefined {
+export function errorMessage(body: unknown): string | undefined {
   const error = body as { detail?: string; violations?: { message: string }[] } | undefined;
   // Erreur de validation : « detail » commence par le nom technique du champ, pas « violations »
   return error?.violations?.[0]?.message ?? error?.detail;
