@@ -1,8 +1,10 @@
+import ListRow from '@/components/ListRow';
 import Screen, { ScreenTitle } from '@/components/Screen';
 import { useAuth } from '@/contexts/auth-context';
 import { useApiData } from '@/hooks/use-api-data';
 import { fetchMe, Me } from '@/lib/api/auth';
 import { AVATARS_URL } from '@/lib/api/config';
+import { router } from 'expo-router';
 import { Alert, Image, Pressable, Text, View } from 'react-native';
 
 export default function AccountScreen() {
@@ -43,6 +45,8 @@ export default function AccountScreen() {
           </View>
         </>
       )}
+
+      <ListRow icon="information-circle-outline" title="Crédits" onPress={() => router.push('/credits')} />
 
       <Pressable className="items-center rounded-xl border-2 border-error py-3" onPress={confirmSignOut}>
         <Text className="text-lg font-bold text-error">Se déconnecter</Text>
