@@ -64,6 +64,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         {/* Hors des onglets : ces écrans passent par-dessus la barre */}
         <Stack.Screen name="folder/[id]" />
+        <Stack.Screen name="sheet/[id]" />
         <Stack.Screen name="credits" />
         <Stack.Screen name="edit-account" options={{ gestureEnabled: false }} />
         <Stack.Screen name="delete-account" />

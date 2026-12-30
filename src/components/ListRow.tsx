@@ -1,5 +1,7 @@
 import { Folder } from '@/lib/api/folders';
 import { QuizSummaryData } from '@/lib/api/quizzes';
+import { SheetSummary } from '@/lib/api/sheets';
+import { formatDate, plural } from '@/utils/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
@@ -11,7 +13,7 @@ type ListRowProps = {
   onPress: () => void;
 };
 
-/** Ligne touchable commune aux quiz, dossiers et parties jouées. */
+/** Ligne touchable commune aux quiz, dossiers, fiches et parties jouées. */
 export default function ListRow({ icon, title, subtitle, onPress }: ListRowProps) {
   return (
     <Pressable
@@ -29,10 +31,6 @@ export default function ListRow({ icon, title, subtitle, onPress }: ListRowProps
       <Ionicons name="chevron-forward" size={20} color="#a78bfa" />
     </Pressable>
   );
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count > 1 ? 's' : ''}`;
 }
 
 export function QuizRow({ quiz, showAuthor = false }: { quiz: QuizSummaryData; showAuthor?: boolean }) {
@@ -67,6 +65,17 @@ export function FolderRow({ folder, showAuthor = false }: { folder: Folder; show
       title={folder.title}
       subtitle={details.join(' · ')}
       onPress={() => router.push(`/folder/${folder.id}`)}
+    />
+  );
+}
+
+export function SheetRow({ sheet }: { sheet: SheetSummary }) {
+  return (
+    <ListRow
+      icon="book-outline"
+      title={sheet.title}
+      subtitle={`${plural(sheet.itemsCount, 'mot')} · ${formatDate(sheet.createdAt)}`}
+      onPress={() => router.push(`/sheet/${sheet.id}`)}
     />
   );
 }
