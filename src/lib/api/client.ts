@@ -114,23 +114,29 @@ function errorMessage(body: unknown): string | undefined {
 
 type ApiRequestInit = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
+  /** Pour une requête plus longue que les autres (10 s par défaut). */
+  timeoutMs?: number;
 };
 
 /**
  * fetch() vers l'API, avec le token. Si l'access token a expiré (401),
  * on le renouvelle une fois puis on rejoue la requête.
  */
-export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+export async function apiFetch<T>(path: string, { timeoutMs, ...init }: ApiRequestInit = {}): Promise<T> {
   const send = (token: string) =>
-    fetchWithTimeout(`${API_URL}${path}`, {
-      ...init,
-      headers: {
-        Accept: 'application/ld+json',
-        ...(init.body ? { 'Content-Type': 'application/ld+json' } : {}),
-        Authorization: `Bearer ${token}`,
-        ...init.headers,
+    fetchWithTimeout(
+      `${API_URL}${path}`,
+      {
+        ...init,
+        headers: {
+          Accept: 'application/ld+json',
+          ...(init.body ? { 'Content-Type': 'application/ld+json' } : {}),
+          Authorization: `Bearer ${token}`,
+          ...init.headers,
+        },
       },
-    });
+      timeoutMs,
+    );
 
   let response = await send(accessToken ?? (await renewAccessToken()));
 

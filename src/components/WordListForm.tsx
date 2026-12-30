@@ -1,9 +1,11 @@
 import KanjiDrawModal from '@/components/KanjiDrawModal';
 import Screen, { ScreenTitle, SectionTitle } from '@/components/Screen';
+import TextImportModal from '@/components/TextImportModal';
 import WordEditor, { WordDraft } from '@/components/WordEditor';
 import { ALL_FIELDS } from '@/constants/game';
 import { useConfirmLeave } from '@/hooks/use-confirm-leave';
 import { GameMode, Kanji } from '@/types/kanji';
+import { plural } from '@/utils/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -39,6 +41,9 @@ type WordListFormProps = {
 
 const emptyDraft = (key: number): WordDraft => ({ key, kanji: '', reading: '', translation: '' });
 
+// Deux mots de même kanji et même lecture sont des doublons
+const wordKey = (word: Kanji) => `${word.kanji.trim()}|${word.reading.trim()}`;
+
 const isEmpty = (word: Kanji) => ALL_FIELDS.every((field) => word[field].trim() === '');
 
 function initialDrafts(words: WordInput[]): WordDraft[] {
@@ -63,6 +68,8 @@ export default function WordListForm({
   const [addedKey, setAddedKey] = useState<number | null>(null);
   // Mot dont la zone de dessin est ouverte
   const [drawingKey, setDrawingKey] = useState<number | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
   const [showMissing, setShowMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -98,6 +105,29 @@ export default function WordListForm({
     Keyboard.dismiss();
     setDrawingKey(key);
   }, []);
+
+  /** Ajoute les mots extraits d'un texte, sans ceux qui sont déjà dans la liste. */
+  function importWords(words: Kanji[]) {
+    const filled = drafts.filter((draft) => !isEmpty(draft));
+    const known = new Set(filled.map(wordKey));
+    const added: WordDraft[] = [];
+    for (const { kanji, reading, translation } of words) {
+      const word = { kanji, reading, translation };
+      if (isEmpty(word) || known.has(wordKey(word))) continue;
+      known.add(wordKey(word));
+      added.push({ ...word, key: nextKey.current++ });
+    }
+
+    if (added.length > 0) setDrafts([...filled, ...added]);
+    // Aucune carte ne prend le curseur : le clavier cacherait les mots à relire
+    setAddedKey(null);
+    setImportMessage(
+      added.length > 0
+        ? `${plural(added.length, 'mot')} ajouté${added.length > 1 ? 's' : ''}. Relis-les avant d’enregistrer.`
+        : 'Tous les mots de ce texte sont déjà dans la liste.',
+    );
+    setIsImporting(false);
+  }
 
   function findError(filled: WordDraft[]): string | null {
     if (title.trim() === '') return texts.titleMissing;
@@ -158,6 +188,21 @@ export default function WordListForm({
 
         {children}
 
+        <View className="gap-2">
+          <Pressable
+            className="flex-row items-center justify-center gap-2 rounded-xl border-2 border-primary py-3"
+            onPress={() => {
+              Keyboard.dismiss();
+              setIsImporting(true);
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="document-text-outline" size={22} color="#a78bfa" />
+            <Text className="text-base font-bold text-base-content">Remplir depuis un texte japonais</Text>
+          </Pressable>
+          {importMessage && <Text className="text-center text-sm text-success">{importMessage}</Text>}
+        </View>
+
         <View className="gap-3">
           <SectionTitle>{texts.section}</SectionTitle>
           {drafts.map((draft, index) => {
@@ -211,6 +256,8 @@ export default function WordListForm({
         onChangeValue={(text) => drawingKey !== null && updateDraft(drawingKey, 'kanji', text)}
         onClose={() => setDrawingKey(null)}
       />
+
+      <TextImportModal visible={isImporting} onWords={importWords} onClose={() => setIsImporting(false)} />
     </>
   );
 }
