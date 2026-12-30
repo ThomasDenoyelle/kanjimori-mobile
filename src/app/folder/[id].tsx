@@ -91,12 +91,23 @@ export default function FolderScreen() {
               )}
             </View>
 
-            {children.length > 0 && (
+            {/* Dans mes dossiers, la section reste affichée même vide, pour montrer qu'on peut en ajouter */}
+            {(children.length > 0 || isMine) && (
               <View className="gap-3">
-                <SectionTitle>Dossiers</SectionTitle>
+                <SectionTitle>Sous-dossiers</SectionTitle>
                 {children.map((child) => (
                   <FolderRow key={child.id} folder={child} />
                 ))}
+                {isMine && (
+                  <Pressable
+                    className="flex-row items-center justify-center gap-2 rounded-2xl border-2 border-base-content/20 py-3"
+                    onPress={() => router.push({ pathname: '/folder/new', params: { folder: folder.id } })}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="add" size={22} color="#ffffff" />
+                    <Text className="text-base font-bold text-base-content">Ajouter un sous-dossier</Text>
+                  </Pressable>
+                )}
               </View>
             )}
 

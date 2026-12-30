@@ -93,7 +93,7 @@ export default function CreateFab({ folderId, aboveTabBar = false }: CreateFabPr
           onPress={() => openForm('/quiz/new')}
         />
         <FabAction
-          label="Dossier"
+          label={folderId ? 'Sous-dossier' : 'Dossier'}
           icon="folder"
           angle={180}
           progress={progress}
@@ -157,7 +157,7 @@ function FabAction({ label, icon, angle, progress, isOpen, onPress }: FabActionP
         <Ionicons name={icon} size={24} color="#ffffff" />
       </Pressable>
       {/* Texte au-dessus du bouton, plus large que lui et centré */}
-      <View style={{ position: 'absolute', left: -32, right: -32, bottom: SIZE + 4 }} pointerEvents="none">
+      <View style={{ position: 'absolute', left: -40, right: -40, bottom: SIZE + 4 }} pointerEvents="none">
         <Text className="text-center text-sm font-bold text-base-content">{label}</Text>
       </View>
     </Animated.View>
