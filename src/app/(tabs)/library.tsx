@@ -6,8 +6,10 @@ import { useApiData } from '@/hooks/use-api-data';
 import { fetchMe } from '@/lib/api/auth';
 import { fetchMyFolders } from '@/lib/api/folders';
 import { fetchMyQuizzes } from '@/lib/api/quizzes';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 type LibraryView = 'quizzes' | 'folders';
 
@@ -21,11 +23,23 @@ export default function LibraryScreen() {
     const [quizzes, folders] = await Promise.all([fetchMyQuizzes(id), fetchMyFolders(id)]);
     return { quizzes, folders };
   }, [user]);
-  const { data, error, isRefreshing, refresh } = useApiData(fetchLibrary);
+  const { data, error, isRefreshing, refresh } = useApiData(fetchLibrary, {
+    // Un quiz qu'on vient de créer apparaît dès le retour sur cet écran
+    reloadOnFocus: true,
+  });
 
   return (
     <Screen isLoading={!data} error={error} isRefreshing={isRefreshing} onRefresh={refresh}>
-      <ScreenTitle>Bibliothèque</ScreenTitle>
+      <View className="flex-row items-center justify-between">
+        <ScreenTitle>Bibliothèque</ScreenTitle>
+        <Pressable
+          className="h-11 w-11 items-center justify-center rounded-full bg-primary"
+          onPress={() => router.push('/quiz/new')}
+          accessibilityLabel="Créer un quiz"
+        >
+          <Ionicons name="add" size={26} color="#ffffff" />
+        </Pressable>
+      </View>
       <SegmentedControl
         options={[
           { value: 'quizzes', label: 'Mes quiz' },
@@ -37,7 +51,7 @@ export default function LibraryScreen() {
 
       {data && view === 'quizzes' && (
         <View className="gap-3">
-          {data.quizzes.length === 0 && <EmptyText>Aucun quiz. Crée-en un sur le site !</EmptyText>}
+          {data.quizzes.length === 0 && <EmptyText>Aucun quiz. Touche + pour créer le premier !</EmptyText>}
           {data.quizzes.map((quiz) => (
             <QuizRow key={quiz.id} quiz={quiz} />
           ))}

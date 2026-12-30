@@ -60,6 +60,28 @@ export async function fetchRecentAttempts(): Promise<QuizAttempt[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+type NewQuiz = {
+  title: string;
+  isPublic: boolean;
+  questions: Kanji[];
+};
+
+/** Crée un quiz avec ses questions, en une seule requête. L'auteur est ajouté par Symfony. */
+export function createQuiz({ title, isPublic, questions }: NewQuiz): Promise<Quiz> {
+  return apiFetch<Quiz>('/quizzes', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: title.trim(),
+      isPublic,
+      questions: questions.map(({ kanji, reading, translation }) => ({
+        kanji: kanji.trim(),
+        reading: reading.trim(),
+        translation: translation.trim(),
+      })),
+    }),
+  });
+}
+
 export function fetchQuiz(id: number | string): Promise<Quiz> {
   return apiFetch<Quiz>(`/quizzes/${id}`);
 }

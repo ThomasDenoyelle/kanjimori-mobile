@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,17 +9,24 @@ type ScreenProps = {
   isRefreshing?: boolean;
   /** Si présent, tirer l'écran vers le bas recharge les données. */
   onRefresh?: () => void;
+  /** Pour faire défiler l'écran depuis le code. */
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 };
 
 /** Base commune des écrans qui défilent : fond, marges, chargement, erreur, rechargement. */
-export default function Screen({ children, isLoading, error, isRefreshing = false, onRefresh }: ScreenProps) {
+export default function Screen({ children, isLoading, error, isRefreshing = false, onRefresh, scrollRef }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
   return (
     // La ScrollView doit rester l'élément racine : c'est elle que la barre d'onglets
     // native repère pour ajouter la marge du bas et remonter en haut au toucher.
     <ScrollView
+      ref={scrollRef}
       className="flex-1 bg-base-200"
+      // Formulaires : le clavier ne cache pas le champ actif (iOS), et un bouton
+      // réagit du premier coup même quand le clavier est ouvert
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
       // iOS ajoute lui-même les marges de sécurité ; sur Android on gère celle du haut
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
